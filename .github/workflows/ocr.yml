@@ -1,33 +1,24 @@
-name: Check OCR runtime
+name: Windows offline formula test
 on:
   push:
     branches: [formula-ocr]
+    paths: ['ocr/**', 'tests/ocr.py', '.github/workflows/ocr.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  windows:
+  test:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Collect upstream model checksums
-        shell: pwsh
+      - name: Install locally in a path containing spaces
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          foreach ($file in 'decoder.onnx','encoder.onnx','image_resizer.onnx','tokenizer.json','uv-x86_64-pc-windows-msvc.zip') {
-            $url = "https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0/$file"
-            if ($file.EndsWith(".zip")) {$url = "https://github.com/astral-sh/uv/releases/download/0.8.22/$file"}
-            curl.exe --fail -sSL --retry 2 -o $file $url
-            if ($LASTEXITCODE -ne 0) {throw $file}
-            Write-Output "UPSTREAM $file $((Get-FileHash $file).Hash) $((Get-Item $file).Length)"
-          }
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Resolve Windows inference stack
-        run: |
-          python -m pip install --only-binary=:all: -q -r ocr/requirements.in
-          python -c "from rapid_latex_ocr import LaTeXOCR; import inspect;print(inspect.signature(LaTeXOCR))"
-          python -m pip freeze
+          move ocr "PaperPin local engine"
+          cd "PaperPin local engine"
+          call Install.cmd --ci
+          if errorlevel 1 exit /b 1
+          runtime\Scripts\python.exe -I -B ..\tests\ocr.py
