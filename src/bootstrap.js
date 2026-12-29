@@ -295,7 +295,11 @@ const CSS_TEXT=`#pp-main,.pp-surface,.pp-ui{font:13px/1.5 system-ui,"Microsoft Y
 .pr-editor .pp-render:empty:after{content:"填写公式后显示排版效果";color:var(--pr-muted);font:13px system-ui}
 .pr-editor textarea.pp-latex{margin:16px 18px;width:calc(100% - 36px);padding:10px 14px;font-size:16px}
 .pr-editor .pp-status{padding:9px 18px 14px}
-.pr-editor .pp-snippet{width:calc(100% - 36px);margin:10px 18px 0}
+.pr-editor .pp-snippet{width:calc(100% - 36px);margin:10px 18px 0;flex-shrink:0}
+.pr-editor .pp-methods{padding:7px 18px 0}
+.pr-editor .pp-methods .pp-status{padding:0 10px 0 0}
+.pr-editor .pp-methods button.pp-btn{padding:4px 10px;font-size:12px}
+.pr-editor .pp-methods button[aria-pressed=true]{color:var(--pr-blue);border-color:var(--pr-blue);background:var(--pr-sel)}
 .pr-editor .pr-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid var(--pr-stroke);background:var(--pr-bg)}
 .pr-bottom .pp-row:last-child{margin-left:auto;flex-direction:row-reverse}
 @media (max-width:1060px){.pr-editor .pr-bar{flex-wrap:wrap;gap:5px}.pr-bar .pr-controls{order:2}.pr-controls .pr-group{height:38px!important;flex-direction:row!important;padding:4px 9px 4px 3px!important;gap:4px}.pr-controls .pr-group::after{display:none}.pr-controls .pr-pi{font-size:21px}.pr-bar .pr-symbols{order:3;height:auto;flex:1;min-width:0;border:0;overflow-x:auto;padding:0}.pr-bar .pr-groups{flex-basis:100%}.pr-table{display:flex;min-height:0;height:30px}.pr-table button.pr-symbol{flex:0 0 29px}.pr-arrows{flex-direction:row;height:30px;width:80px;flex-shrink:0}}
@@ -307,7 +311,7 @@ const CSS_TEXT=`#pp-main,.pp-surface,.pp-ui{font:13px/1.5 system-ui,"Microsoft Y
 
 const ENGINE_PREF="extensions.paperpin.formulaDirectory";
 const OCR_LIMIT=12000000;
-const FX_RELEASE="https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.2.0";
+const FX_RELEASE="https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.2.1";
 function enginePath(){
   return Services.prefs.getStringPref(ENGINE_PREF,"");
 }
@@ -319,38 +323,148 @@ async function engineAt(path) {
   try {
     const info=await IOUtils.readJSON(PathUtils.join(path,"paperpin-engine.json"));
     if(info.engine!=="paperpin-ocr"||info.protocol!==1)return null;
-    for(const f of [command,worker,PathUtils.join(path,"models","encoder.onnx")]){
+    for(const f of [command,worker,...["encoder.onnx","decoder.onnx","image_resizer.onnx","tokenizer.json"].map(n=>PathUtils.join(path,"models",n))]){
       if(!(await IOUtils.exists(f)))return null;
     }
     return {command,worker};
   }catch(_){return null;}
 }
-async function runFormula(path,input,job) {
+const COMPAT_PREF="extensions.paperpin.formulaFileMode";
+const compatMode=()=>!!Services.prefs.getBoolPref?.(COMPAT_PREF,false);
+const issues={
+  setup:"组件目录不完整。请选择含 worker.py、runtime 和 models 的目录。",
+  blank:"图片里没有检测到清晰笔迹。请重新框选公式，或用系统截图后选择「识别剪贴板公式」。",
+  decode:"无法读取图片，请用系统截图重试。",
+  size:"选区太大，请只保留一条公式。",
+  module:"未能加载 Zotero 的进程接口。可尝试兼容模式。",
+  launch:"无法启动识别程序。请检查组件路径，或尝试兼容模式。",
+  pipe:"识别程序与 Zotero 通信失败。可尝试兼容模式。",
+  runtime:"识别程序异常退出。请运行「公式 → 识别自检」。",
+  reply:"未收到有效结果。请运行「公式 → 识别自检」。",
+  files:"无法读写组件的 cache 文件夹，请检查目录权限。",
+  cleanup:"临时文件未能删除。请在组件 cache 目录检查 paperpin-job 文件夹。",
+  timeout:"识别超时。请缩小选区或运行「识别自检」。",
+  install:"Python 依赖或模型加载失败，请检查组件安装。",
+  empty:"未识别出公式。请避开编号和正文，或尝试原图。",
+  recognize:"模型未能处理此图。请只框一条清晰的印刷公式，可用原图重试。"
+};
+function issueText(error,job){
+  const id=job.timeout?"timeout":Object.hasOwn(issues,error?.message)?error.message:job.stage||"runtime";
+  const exit=Number.isInteger(job.exit)&&job.exit!==0?" / "+job.exit:"";
+  const detail=job.kind?" / "+job.kind:"";
+  return (issues[id]||issues.runtime)+"  ["+id+exit+detail+"]";
+}
+function killChild(child){
+  try{child?.kill()?.catch?.(()=>{});}catch(_){}
+}
+function parseReply(data,job){
+  let result;
+  try{result=JSON.parse(data.trim().replace(/^\uFEFF/,""));}catch(_){throw Error("reply");}
+  if(result?.error){
+    if(result.kind==="UnidentifiedImageError")throw Error("decode");
+    if(/^[A-Za-z]{2,30}Error$/.test(result.kind||""))job.kind=result.kind;
+    throw Error(["install","recognize","size","empty"].includes(result.error)?result.error:"reply");
+  }
+  if(!result||typeof result.latex!=="string"||!result.latex.trim()||result.latex.length>4096)throw Error("empty");
+  return result;
+}
+async function pipeRequest(env,path,body,job){
+  job.stage="module";
+  const {Subprocess}=ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
+  job.stage="launch";
+  const proc=await Subprocess.call({command:env.command,arguments:["-I","-B",env.worker],workdir:path,stderr:"pipe"});
+  if(job.done||job.timeout){killChild(proc);throw Error("timeout");}
+  job.child=proc;job.stage="pipe";
+  // A GUI host need not have a valid stderr handle. Drain both streams
+  // concurrently. Neither the screenshot nor raw process output goes to logs.
+  async function drain(stream,isError){
+    let data="";
+    for(;;){
+      const chunk=await stream.readString();
+      if(!chunk)break;
+      if(isError){
+        if(/DLL load failed|No module named|ModuleNotFoundError|ImportError/.test(chunk))job.kind="ImportError";
+        continue;
+      }
+      if(data.length+chunk.length>1000000)throw Error("size");
+      data+=chunk;
+    }
+    return data;
+  }
+  const send=async()=>{await proc.stdin.write(body);await proc.stdin.close();};
+  const [data,,status]=await Promise.all([drain(proc.stdout,false),proc.stderr?drain(proc.stderr,true):null,proc.wait(),send()]);
+  job.exit=status.exitCode;
+  if(job.exit!==0)throw Error(job.kind==="ImportError"?"install":"runtime");
+  return data;
+}
+// Explicit opt-in for systems where Mozilla's subprocess pipes fail. Arguments
+// are separate strings, never a shell command. Keep user data off the command line.
+const LOCAL_BRIDGE=[
+  "import io, runpy, sys",
+  "sys.stderr=io.StringIO()",
+  "with open(sys.argv[2],'r',encoding='utf-8') as inp, open(sys.argv[3],'x',encoding='utf-8') as out:",
+  "    sys.stdin,sys.stdout=inp,out",
+  "    runpy.run_path(sys.argv[1],run_name='__main__')",
+  "    out.flush()",
+  "    sys.stdin,sys.stdout=sys.__stdin__,sys.__stdout__"
+].join("\n");
+async function fileRequest(env,path,body,job){
+  const dir=PathUtils.join(path,"cache","paperpin-job-"+newID());
+  const input=PathUtils.join(dir,"input.json"),out=PathUtils.join(dir,"output.json");
+  job.stage="files";
+  await IOUtils.makeDirectory(dir,{ignoreExisting:false,createAncestors:true,permissions:0o700});
+  try{
+    await IOUtils.writeUTF8(input,body,{mode:"create"});
+    if(job.done||job.timeout)throw Error("timeout");
+    job.stage="launch";
+    const C=Components.classes,I=Components.interfaces;
+    const exe=C["@mozilla.org/file/local;1"].createInstance(I.nsIFile);
+    exe.initWithPath(env.command);
+    const proc=C["@mozilla.org/process/util;1"].createInstance(I.nsIProcess);
+    proc.init(exe);proc.startHidden=true;
+    const args=["-I","-B","-c",LOCAL_BRIDGE,env.worker,input,out];
+    await new Promise((resolve,reject)=>{
+      proc.runwAsync(args,args.length,{observe(_subject,topic){
+        try{
+          if(topic!=="process-finished")throw Error("launch");
+          job.exit=proc.exitValue;
+          if(job.exit!==0)throw Error("runtime");
+          resolve();
+        }catch(e){reject(e);}
+      }});
+      job.child=proc;
+    });
+    job.stage="files";
+    if((await IOUtils.stat(out)).size>1000000)throw Error("size");
+    return await IOUtils.readUTF8(out);
+  }finally{
+    // Never recursively remove a cache directory.
+    let failed=false;
+    for(const f of [input,out,dir]){
+      try{await IOUtils.remove(f,{ignoreAbsent:true,recursive:false});}catch(_){failed=true;}
+    }
+    if(failed)throw Error("cleanup");
+  }
+}
+async function runFormula(path,input,job,compat=compatMode()){
+  job.stage="setup";
   const env=await engineAt(path);
   if(job.done)return;
   if(!env)throw Error("setup");
-  const {Subprocess}=ChromeUtils.importESModule("resource://gre/modules/Subprocess.sys.mjs");
   const body=JSON.stringify(input);
   if(body.length>OCR_LIMIT)throw Error("size");
-  const proc=await Subprocess.call({command:env.command,arguments:["-I","-B",env.worker],workdir:path,stderr:"ignore"});
-  if(job.done){await proc.kill();return;}
-  job.child=proc;
-  const timer=setTimeout(()=>{job.timeout=true;proc.kill().catch(()=>{});},input.png?90000:15000);
+  let timer;
   try{
-    await proc.stdin.write(body);await proc.stdin.close();
-    let data="",chunk;
-    while((chunk=await proc.stdout.readString())){
-      data+=chunk;
-      if(data.length>1000000)throw Error("size");
-    }
-    if((await proc.wait()).exitCode!==0)throw Error("runtime");
-    const result=JSON.parse(data);
-    if(result.error)throw Error(result.error);
-    if(typeof result.latex!=="string"||!result.latex.trim()||result.latex.length>4096)throw Error("empty");
-    return result;
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{job.timeout=true;killChild(job.child);reject(Error("timeout"));},input.png?90000:15000);
+    });
+    const request=compat?fileRequest:pipeRequest;
+    const data=await Promise.race([request(env,path,body,job),timeout]);
+    if(job.done)return;
+    job.stage="reply";
+    return parseReply(data,job);
   }catch(e){
-    proc.kill().catch(()=>{});
-    throw e;
+    killChild(job.child);throw e;
   }finally{clearTimeout(timer);job.child=null;}
 }
 function clipText(text){
@@ -376,22 +490,128 @@ function asMath(d,xml){
   }
   try{return clean(root,0);}catch(_){return null;}
 }
-function pageCrop(d,page,box){
-  const canvases=Array.from(page.querySelectorAll(".canvasWrapper canvas,canvas")).filter(c=>c.width&&c.height);
-  const src=canvases.find(c=>c.closest(".canvasWrapper")&&c.getBoundingClientRect().width>0)||canvases[0];
-  if(!src)throw Error("canvas");
-  const r=src.getBoundingClientRect();
-  const x=Math.max(r.left,box.left), y=Math.max(r.top,box.top);
-  const w=Math.min(r.right,box.right)-x, h=Math.min(r.bottom,box.bottom)-y;
-  if(w<10||h<7||r.width<=0||r.height<=0)throw Error("selection");
-  const kx=src.width/r.width, ky=src.height/r.height;
-  const scale=Math.min(1,2800/(w*kx),1300/(h*ky));
+// Render only the selection. Zotero 11's native region renderer uses the
+// original PDF, avoiding overlay canvases and low-resolution page thumbnails.
+async function pdfRegion(session,number,fractions){
+  const view=session.reader?._internalReader?._primaryView||session.win.wrappedJSObject?._reader?._primaryView;
+  const renderer=view?._pdfRenderer;
+  const app=view?._iframeWindow?.PDFViewerApplication;
+  const pv=app?.pdfViewer?.getPageView(number-1);
+  const vp=pv?.viewport;
+  if(!renderer?.renderRegionCrops||!vp||!vp.width||!vp.height)throw Error("canvas");
+  if((vp.rotation||0)!==(pv.pdfPage?.rotate||0))throw Error("rotation");
+  const [l,t,r,b]=fractions;
+  const a=vp.convertToPdfPoint(l*vp.width,t*vp.height);
+  const z=vp.convertToPdfPoint(r*vp.width,b*vp.height);
+  const rect=[Math.min(a[0],z[0]),Math.min(a[1],z[1]),Math.max(a[0],z[0]),Math.max(a[1],z[1])];
+  const pixels=16*(rect[2]-rect[0])*(rect[3]-rect[1])*Math.pow(pv.pdfPage?.userUnit||1,2);
+  if(!rect.every(Number.isFinite)||pixels<48||pixels>10000000)throw Error("size");
+  const copy=typeof Components!=="undefined"&&Components.utils?.cloneInto;
+  const args=copy?Components.utils.cloneInto([rect],session.win):[rect];
+  const images=await renderer.renderRegionCrops(number-1,args);
+  const png=images?.[0];
+  if(typeof png!=="string"||!png.startsWith("data:image/png;base64,")||png.length>16*1024*1024)throw Error("canvas");
+  return png;
+}
+function readInk(c){
+  const w=c.width,h=c.height;
+  const ctx=c.getContext("2d",{willReadFrequently:true}),im=ctx.getImageData(0,0,w,h);
+  const a=im.data,hist=new Uint32Array(256);
+  let n=0;
+  for(let i=0;i<a.length;i+=4){
+    const y=(a[i]*77+a[i+1]*150+a[i+2]*29)>>8;
+    hist[y]++;a[i]=y;
+  }
+  let bg=255;
+  for(let k=0;k<256;k++)if(hist[k]>hist[bg])bg=k;
+  const dark=bg<128,dir=dark?1:-1;
+  let contrast=0;
+  for(let k=dark?255:0;k!==bg;k+=dark?-1:1){
+    n+=hist[k];
+    if(n>=Math.max(5,Math.floor(w*h*.00003))){contrast=Math.abs(bg-k);break;}
+  }
+  if(contrast<15)return null;
+  const cutoff=Math.max(10,contrast*.19);
+  let l=w,t=h,r=-1,b=-1,count=0;
+  for(let i=0,j=0;i<a.length;i+=4,j++){
+    const diff=(a[i]-bg)*dir;
+    if(diff>cutoff){
+      const x=j%w,y=Math.floor(j/w);
+      l=Math.min(x,l);r=Math.max(x,r);t=Math.min(y,t);b=Math.max(y,b);count++;
+    }
+    const val=255-clamp(Math.round((diff-contrast*.055)*270/contrast),0,255);
+    a[i]=a[i+1]=a[i+2]=val;a[i+3]=255;
+  }
+  if(count<8||r-l<2||b-t<2)return null;
+  return {im,l,t,w:r-l+1,h:b-t+1};
+}
+function cleanInk(d,c,goal=72){
+  const ink=readInk(c);
+  if(!ink)throw Error("blank");
+  c.getContext("2d").putImageData(ink.im,0,0);
+  const {l,t,w,h}=ink;
+  const scale=Math.min(goal>72?5:3,goal/h,1900/w,630/h);
+  const out=element(d,"canvas"),margin=10;
+  out.width=Math.round(w*scale)+margin*2;out.height=Math.round(h*scale)+margin*2;
+  const ctx=out.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,out.width,out.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(c,l,t,w,h,margin,margin,out.width-margin*2,out.height-margin*2);
+  return out.toDataURL("image/png");
+}
+async function analyzePNG(d,png,goal=72){
+  const img=element(d,"img");img.src=png;
+  try{await img.decode();}catch(_){throw Error("decode");}
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h||w*h>32000000)throw Error("size");
+  const k=Math.min(1,3000/w,1400/h);
   const c=element(d,"canvas");
-  c.width=Math.max(1,Math.round(w*kx*scale));c.height=Math.max(1,Math.round(h*ky*scale));
-  const ctx=c.getContext("2d");
-  ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
-  ctx.drawImage(src,(x-r.left)*kx,(y-r.top)*ky,w*kx,h*ky,0,0,c.width,c.height);
-  return c.toDataURL("image/png");
+  c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+  const ctx=c.getContext("2d",{willReadFrequently:true});
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+  return cleanInk(d,c,goal);
+}
+async function captureFormula(session,hit,box){
+  const d=session.d,b=hit.b,page=session.page(hit.page);
+  const fractions=[(box.left-b.x)/b.w,(box.top-b.y)/b.h,(box.left+box.width-b.x)/b.w,(box.top+box.height-b.y)/b.h].map(v=>clamp(v,0,1));
+  let timer,blank=false;
+  try{
+    const png=await Promise.race([pdfRegion(session,hit.page,fractions),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error("canvas")),6500);
+    })]);
+    return {png,clean:await analyzePNG(d,png),kind:"PDF 高清选区"};
+  }catch(e){blank=e.message==="blank";}finally{clearTimeout(timer);}
+  if(!page)throw Error("canvas");
+  const bounds=page.getBoundingClientRect();
+  const x=bounds.left+page.clientLeft+fractions[0]*page.clientWidth;
+  const y=bounds.top+page.clientTop+fractions[1]*page.clientHeight;
+  const w=(fractions[2]-fractions[0])*page.clientWidth;
+  const h=(fractions[3]-fractions[1])*page.clientHeight;
+  const list=[];
+  for(const src of page.querySelectorAll("canvas")){
+    const r=src.getBoundingClientRect();
+    if(!src.width||!src.height||!r.width||!r.height||r.left>x+1||r.top>y+1||r.right<x+w-1||r.bottom<y+h-1)continue;
+    if(src.closest(".annotationLayer,.textLayer,.annotationEditorLayer"))continue;
+    const kx=src.width/r.width,ky=src.height/r.height;
+    list.push({src,r,kx,ky,rank:(src.closest(".canvasWrapper")?1000:0)+kx*ky});
+  }
+  for(const {src,r,kx,ky} of list.sort((a,b)=>b.rank-a.rank).slice(0,8)){
+    try{
+      const k=Math.min(1,2800/(w*kx),1300/(h*ky));
+      const c=element(d,"canvas");
+      c.width=Math.max(1,Math.round(w*kx*k));c.height=Math.max(1,Math.round(h*ky*k));
+      const ctx=c.getContext("2d",{willReadFrequently:true});
+      ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+      ctx.drawImage(src,(x-r.left)*kx,(y-r.top)*ky,w*kx,h*ky,0,0,c.width,c.height);
+      const png=c.toDataURL("image/png");
+      return {png,clean:cleanInk(d,c),kind:"页面图像"};
+    }catch(e){if(e.message==="blank")blank=true;}
+  }
+  throw Error(blank?"blank":"canvas");
+}
+// Fixed raster of the x+y=2 fixture in tests/ocr.py. Avoid OS font/rasterizer differences.
+function testPNG(){
+  return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUoAAABgCAAAAABeAmQ9AAAFH0lEQVR42u2cf0yVVRjHP1d+pyaKIASCNZwuctqmhYq2EfljLSFmisHKMTfmpq3QBS0b1bJFNpPpHLVswpyGjkWh6aZk4pQo3TSFplwEUkpUJiYTLlw5/XG5VwMh4p573+vd8/3rfc7enXOfz32e55x73vNek0KkRyMEgaAUlIJSJCgFpaAUlCJBKSgFpUhQCkpBKShFglJQCkqRoBSUglJQigQlAH9vXRjuHzZ3Y6sRg5u86Dm4+iL3lu3q0c8zBaUTsry2957xfp6gHH5Mppbdb5Ysk1o5XG0sC8w6cf1O7WcRAGR3SFQOU3XTovZPBaBtaQXAnrSHMyrXm9IMRvnRhCobSYLLpgAckQQfnqw1JaH261EbAf5w90fw9RKUvqfuM1565A7clajUIP9YYIKg1KFRwBOCUodagcWG10pLg7nebDaPrA7obSj9oG7GV3HOe9fY0NjQ2NBaG2Jvqcm4uLQwyBVOdTVB5Gz3/0joo/Te9ndspnU1wAz1H1rH8sFv6Ars7TfP0TQHyFWu0EmgQLlb/VBarC1HFwGBV5VS6u4KG4BOZ1Gq5judvyQAsY6W0cBYlzi1BiZ3Go9SKaVUmj0s19pIjnM6KpVSSrUEApfuj0pu9r/r9cGSaM8QhrkZjOmI8hCUfwVARI9S+4g/15ATOul7PSjVC0C53TgbCdx2gU/rIFt5CkqVCpxUN8Nmtw/10w8JZc6/iljHNqJc4NJpP561GIBygMVQEnCADabSkVrnuKnAFYcVmMEC/fNoR0b3xDJ/Q7b5HqjzwKzTPoMlduRgvQ6Qt4eBjHtmEcf0B0cGY84q5TkJ3jMORkxf/j/K05DurQGSHFb3lFn6HSogqNIQkmqA7QzT3HJ6zPt1p0AY0OKwvrxQoT3JDmb77puHRz1xTABeidI92jgfuGY3bryXnKh7gDPLKH4Rz0I5D6jRP1oI3OjpNXK6tj7wppWmQfTNoP2bF3cUrTDu6dKDZQkE33bdtVLFAddsl5WmLbqr1ZVJPruUYRooKs3dYD2p/YsLxZ7hlqyEtZo7b0m6XJSOx53OeAPgOK6Yd2woP2z6WvMG37XES3vTPe+gy87jHwOVLonKFoDq/M2xukk2lqficSib38rNBKq7XJXg7emLsvT2/OdzzYcX4HEoVWbEu+MnQ+evrkrwNbd36O24af6tn+bYjfJpHoNyy487/Zlrz3DVpD3BdxcX632KdWGeX9V0xyZ6XqanoKzK3fCMbWVZCbB9idIclfWr1y/U6sWphOgTMXbDuuJ8uoesKy+Fz7cqpeqAoHalqoJ/1reurAXiO5+O79K6oqsYndLRe2m9vGs6KcZvZxyKCV75e/XEqKtKKaWigUJ1YFShxuGuA4+vCr2s1YeSgD7h8Z3xKG3Lk7G/2axVgN+TfKJzuB4fMPlUaHVhs6lvFek2HmU8QPSZXusHgKBiveOFAflav5zsfjVrnTIe5cWFIye+3eYw8x8LSr2gebw4eFVrh+b+5f+cMSjdfb4y8ejMyiCQNyScVveN8G+9lKS7DwW+WX8sCkGpQQWFpTORV6A0qCT70xSvJenWY/0Hk1cXICg16NDLyXtMyDuOzqg2IWQH7FryfLE3k3RHVLY91Ux49aZti8oCvJmkO2bwI81wNYa0In/kJWbnNB4gYNNuLyfplmknd/uYlPUxIChF8ocPglJQCkpBICgFpaAUCUpBKSgFpUhQCkpBKRKUglJQCkqRoBSUglIkKAXlQ6N/AJxKBiNL5MdxAAAAAElFTkSuQmCC";
 }
 
 
@@ -903,7 +1123,7 @@ function ribbonEditor(d,box,edit,notify,notifyRaw,info){
       (stored.mask.match(RIBBON_MARKS)||[]).length===stored.values.length&&planSource(stored)===src){
       model={mask:stored.mask,values:stored.values.slice()};
     }
-    previous=src;index=0;edit.value=src;
+    undo.length=redo.length=0;previous=src;index=0;edit.value=src;
     mode=(sourceView||(!stored&&model.mask==="◇"&&src.includes("\\")))?"latex":"visual";
     switchDisplay();syncButtons();
     if(mode==="visual"){
@@ -994,7 +1214,7 @@ class Session {
 
   stopOCR(){
     const job=this.formulaJob;
-    if(job){job.done=true;job.child?.kill().catch(()=>{});this.formulaJob=null;}
+    if(job){job.done=true;killChild(job.child);this.formulaJob=null;}
     clearTimeout(this.mathTimer);
     this.fx?.removeAttribute("data-on");
   }
@@ -1011,6 +1231,45 @@ class Session {
     m.addEventListener("keydown",e=>{if(e.key==="Escape"){stop(e);this.cancel();}else e.stopPropagation();});
     return panel;
   }
+  toggleOCR(){
+    const enabled=compatMode();
+    if(!enabled&&!Services.prompt.confirm(Zotero.getMainWindow(),"PaperPin · 本机兼容模式",
+      "切换到 Windows 本机兼容模式？\n\n识别与扩展排版时，会在所选组件的 cache 文件夹短暂写入截图或公式及结果，完成后删除。异常关闭可能残留临时文件。请使用非同步目录。\n\n可在「公式 → 识别自检」切回默认的内存模式。"))return false;
+    this.stopOCR();Services.prefs.setBoolPref(COMPAT_PREF,!enabled);return true;
+  }
+  checkOCR(){
+    if(!enginePath()){this.setupFormula(()=>this.checkOCR());return;}
+    const d=this.d,box=this.dialogue("识别自检");
+    const path=enginePath(),sample=testPNG(d);
+    const image=element(d,"img","pp-snippet");image.src=sample;image.alt="自检样图 x + y = 2";
+    const desc=element(d,"div","","只用上方样图检查本地组件，不读取论文。");
+    const status=element(d,"div","pp-status");status.setAttribute("role","status");
+    const actions=element(d,"div","pp-row");
+    const mode=button(d,"","切换进程通信方式",()=>{if(this.toggleOCR())run();});
+    const run=async()=>{
+      this.stopOCR();const job=this.formulaJob={done:false};
+      const channel=compatMode()?"兼容模式":"内存模式";
+      mode.textContent=compatMode()?"切回内存模式":"改用兼容模式";
+      status.textContent=channel+" · 正在检查组件与排版…";
+      try{
+        const res=await runFormula(path,{latex:"x+y=2"},job);
+        if(job.done||!box.isConnected)return;
+        if(!res?.mathml?.includes("<math"))throw Error("reply");
+        status.textContent=channel+" · 本机通信正常，正在识别测试图…";
+        const reply=await runFormula(path,{png:sample.split(",")[1]},job);
+        if(job.done||!box.isConnected)return;
+        const text=reply.latex.replace(/[\s{}]/g,"");
+        status.textContent=channel+(text==="x+y=2"?" · 自检通过，已识别 x+y=2。若框选仍不准，请检查截图预览或尝试原图。":" · 组件已运行，但样图结果不符。识别结果为 "+reply.latex.slice(0,64));
+      }catch(e){
+        if(job.done||!box.isConnected)return;
+        status.textContent=channel+" · "+issueText(e,job);
+      }
+    };
+    actions.append(button(d,"重新自检","用内置样图重新测试",()=>run()),mode,
+      button(d,"组件设置","设置组件目录",()=>this.setupFormula(()=>this.checkOCR())),
+      button(d,"框选公式","在论文中框选",()=>this.startFormula(),"pp-btn pp-hot"));
+    box.append(image,desc,status,actions);run();
+  }
   setupFormula(next){
     const d=this.d, box=this.dialogue("公式识别设置");
     const folder=element(d,"input","pp-path");
@@ -1025,11 +1284,13 @@ class Session {
       }
       if(!box.isConnected)return;
       if(!Services.prompt.confirm(Zotero.getMainWindow(),"PaperPin","允许识别时运行下列本机目录中的 Python 和识别脚本？\n\n"+path+"\n\n请确认该目录来自可信的 PaperPin 发布包。"))return;
+      if(path!==enginePath())Services.prefs.setBoolPref(COMPAT_PREF,false);
       Services.prefs.setStringPref(ENGINE_PREF,path);
       this.cancel();if(next)next();else this.say("已连接本地识别组件");
     },"pp-btn pp-hot");
     actions.append(button(d,"下载组件","打开 GitHub 发布页",()=>Zotero.launchURL(FX_RELEASE)),
       button(d,"断开","清除本机目录设置",()=>{
+        Services.prefs.setBoolPref(COMPAT_PREF,false);
         if(Services.prefs.prefHasUserValue(ENGINE_PREF))Services.prefs.clearUserPref(ENGINE_PREF);
         this.cancel();this.say("已清除连接，磁盘文件保持不变");
       }),savePath);
@@ -1067,18 +1328,20 @@ class Session {
     };
     v.addEventListener("pointermove",update);
     v.addEventListener("pointercancel",()=>this.cancel());
-    v.addEventListener("pointerup",e=>{
+    v.addEventListener("pointerup",async e=>{
       const box=update(e);if(!box)return;
       const hit=start;start=null;
       if(box.width<10||box.height<7||hit.scroll!==this.sc.scrollTop||hit.left!==this.sc.scrollLeft){
         rect.hidden=true;this.say("选区太小或页面移动了，请重新框选");return;
       }
+      v.style.pointerEvents="none";this.say("正在提取 PDF 选区…",true);
       try{
-        const g=this.layout(),left=box.left-g.dx,top=box.top-g.dy;
-        const png=pageCrop(this.d,this.page(hit.page),{left,top,right:left+box.width,bottom:top+box.height});
-        this.formulaResult(png,null,{page:hit.page,box,b:hit.b});
-      }catch(_){
-        this.cancel();this.say("页面图像暂不可用。请等待加载，或用系统截图后选择「贴图 → 识别剪贴板公式」");
+        const capture=await captureFormula(this,hit,box);
+        if(this.dead||this.veil!==v)return;
+        this.formulaResult(capture.png,null,{page:hit.page,box,b:hit.b,clean:capture.clean,kind:capture.kind});
+      }catch(e){
+        if(this.dead||this.veil!==v)return;
+        this.cancel();this.say(e.message==="blank"?issues.blank:"页面图像暂不可用。请等待加载，或用系统截图后选择「公式 → 识别剪贴板公式」");
       }
     });
   }
@@ -1129,7 +1392,35 @@ class Session {
       measured=clamp((r.width+8)/Math.max(1,r.height+6),.18,35);
       info(manual?"插入后可拖动、缩放或双击编辑。":"请对照原图检查上下标和符号。可在下方直接修改。");
     };
-    const run=async(ocr)=>{
+    const options=element(d,"div","pp-row pp-methods");
+    const cache=new Map();
+    let current=source?"saved":"",lastMethod="enhanced";
+    const titles={saved:"已有源码",enhanced:"增强识别",large:"换尺寸识别",raw:"原图重试"};
+    const selectMethod=key=>{
+      current=key;
+      for(const btn of options.querySelectorAll("button[data-method]")){
+        btn.setAttribute("aria-pressed",String(btn.dataset.method===key));
+      }
+    };
+    const remember=()=>{
+      if(current&&raw()&&ribbon.ready()){
+        cache.set(current,{latex:raw(),mathml:latest===raw()?mathml:"",layout:ribbon.snapshot()});
+      }
+    };
+    const channel=()=>compatMode()?"兼容模式":"内存模式";
+    const run=async(ocr,method="enhanced",force=false)=>{
+      if(ocr){
+        if(raw()&&!ribbon.ready()){info("请先填完虚线框，或撤销未完成的结构。");return;}
+        remember();lastMethod=method;
+        if(!force&&cache.has(method)){
+          this.stopOCR();selectMethod(method);
+          const saved=cache.get(method);
+          ribbon.open(saved.latex,saved.layout,!saved.layout);
+          if(saved.mathml)paint(asMath(d,saved.mathml)||nativeMath(d,raw()));
+          else changed();
+          return;
+        }
+      }
       this.stopOCR();
       const job={done:false};this.formulaJob=job;
       latest="";mathml="";rendered.replaceChildren();
@@ -1139,16 +1430,28 @@ class Session {
         if(quick){paint(quick);return;}
         if(!enginePath()){info("请检查语法。安装本地识别组件后，还可以排版更多 LaTeX 命令。");return;}
       }
-      info(ocr?"正在本机识别…":"正在更新预览…");
+      info(ocr?"正在检查公式图片…":"正在更新预览…");
       try{
-        const result=await runFormula(enginePath(),ocr?{png:png.split(",")[1]}:{latex:raw()},job);
+        let payload={latex:raw()};
+        if(ocr){
+          const image=method==="raw"?png:method==="large"?await analyzePNG(d,png,104):
+            origin?.clean||await analyzePNG(d,png);
+          if(job.done||!box.isConnected)return;
+          payload={png:image.split(",")[1]};
+          info(channel()+" · 正在运行"+titles[method]+"…");
+        }
+        const result=await runFormula(enginePath(),payload,job);
         if(job.done||!box.isConnected)return;
-        if(ocr)ribbon.open(result.latex,null,true);
+        if(ocr){selectMethod(method);ribbon.open(result.latex,null,true);}
+        job.stage="preview";
         paint(asMath(d,result.mathml)||nativeMath(d,raw()));
+        if(ocr&&/(.{10,90})\1{1,}/.test(raw()))info("结果中有重复片段。请对照原图，或点「换尺寸识别」比较。");
       }catch(e){
         if(job.done||!box.isConnected)return;
-        const reasons={setup:"未找到本地识别组件，请检查组件目录。",size:"图片过大，请缩小选区。",install:"组件缺失，请重新运行 Install.cmd。",empty:"没有识别到公式，请放大 PDF 后重新框选。",recognize:"请只框选一行清晰的印刷公式。"};
-        info(job.timeout?"识别超时，请缩小选区后重试。":reasons[e.message]||"本机进程运行失败，请检查组件设置或重新运行 Install.cmd。");
+        if(ocr&&current&&cache.get(current)?.latex===raw()){
+          const old=cache.get(current);paint(asMath(d,old.mathml)||nativeMath(d,raw()));
+        }
+        info(job.stage==="preview"?"已返回源码，预览失败。可复制 LaTeX。":channel()+" · "+issueText(e,job));
       }
     };
     const changed=()=>{
@@ -1180,7 +1483,9 @@ class Session {
     tools.append(put);
     if(!manual){
       tools.append(button(d,"重新框选","重新框选",()=>this.startFormula()),
-        button(d,"重新识别","重新识别原始截图",()=>run(true)),
+        button(d,compatMode()?"切回内存模式":"改用兼容模式","切换本机通信方式并重试",e=>{
+          if(this.toggleOCR()){e.currentTarget.textContent=compatMode()?"切回内存模式":"改用兼容模式";run(true,lastMethod,true);}
+        }),
         button(d,"组件设置","组件设置",()=>this.setupFormula(()=>this.formulaResult(png,pin,origin))));
       if(pin||origin)tools.append(button(d,pin?"保存到贴图":"保留截图与源码","保存截图和 LaTeX 到本机",async()=>{
         if(!ribbon.ready()||!raw()){info("请先识别或输入 LaTeX");return;}
@@ -1198,7 +1503,18 @@ class Session {
       }));
     }
     box.append(ribbon.bar,ribbon.strip);
-    if(png)box.append(picture);
+    if(png){
+      box.append(picture);
+      const label=element(d,"div","pp-status");
+      const describe=()=>{label.textContent=(origin?.kind||"原始截图")+" · "+picture.naturalWidth+" × "+picture.naturalHeight+" px";};
+      picture.addEventListener("load",describe);if(picture.complete)describe();options.append(label);
+      for(const name of Object.keys(titles)){
+        if(name==="saved"&&!source)continue;
+        const btn=button(d,titles[name],titles[name]+" · 可切换查看本次结果",()=>run(true,name));
+        btn.dataset.method=name;options.append(btn);
+      }
+      box.append(options);selectMethod(current);
+    }
     const footer=element(d,"div","pr-bottom");footer.append(copies,tools);
     box.append(ribbon.stage,edit,rendered,status,footer);
     ribbon.open(source,pin?.layout,!manual);
@@ -1218,6 +1534,7 @@ class Session {
     add("插入公式",()=>this.equationEditor());
     add("框选识别 PDF 公式",()=>this.startFormula());
     add("识别剪贴板公式",()=>this.clipboardFormula());
+    add("识别自检",()=>this.checkOCR());
     add("本地组件设置",()=>this.setupFormula());
     m.append(element(d,"div","pp-hint","手动插入可直接使用。截图识别需首次安装 Windows 本地组件。"));
     m.hidden=false;

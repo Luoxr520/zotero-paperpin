@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "PaperPin · 论文贴图与公式",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "在 Zotero PDF 中用图形工具栏插入可编辑公式，支持分式、矩阵等结构嵌套、截图贴图和可选本地公式识别。",
   "author": "PaperPin",
   "icons": {

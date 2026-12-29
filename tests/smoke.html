@@ -216,23 +216,66 @@ async function run(){
  bmp.width=792;bmp.height=1080;
  bmp.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%";
  const pen=bmp.getContext("2d");pen.fillStyle="#fff";pen.fillRect(0,0,792,1080);pen.fillStyle="black";pen.font="24px serif";pen.fillText("x+y=2",45,77);paper.append(bmp);
- let seenInk=false;
+ let seenInk=false,mode=false,failPipe=false,received=0;
  engine="D:\\Test Dir\\PaperPin-OCR";
+ Services.prefs.getBoolPref=()=>mode;Services.prefs.setBoolPref=(_,v)=>{mode=v;};
  const oldExists=IOUtils.exists,oldREAD=IOUtils.readJSON;
  IOUtils.exists=async f=>f.startsWith(engine)||oldExists(f);
  IOUtils.readJSON=async f=>f.startsWith(engine)?{engine:"paperpin-ocr",protocol:1}:oldREAD(f);
+ const answer=JSON.stringify({latex:"x+y=2",mathml:'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>2</mn></math>'});
  window.ChromeUtils={importESModule:()=>({Subprocess:{call:async opts=>{
-    if(!opts.command.startsWith(engine)||opts.arguments[0]!=="-I")throw Error("path");
-    let msg=null;
-    return {stdin:{write:async raw=>{const body=JSON.parse(raw);seenInk=body.png?.startsWith("iVBOR")&&body.png.length<18000;msg=JSON.stringify({latex:"x+y=2",mathml:'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>2</mn></math>'});},close:async()=>{}},
-      stdout:{readString:async()=>{const out=msg;msg="";return out;}},wait:async()=>({exitCode:0}),kill:async()=>{}};
+    if(failPipe)throw Error("pipe unavailable");
+    if(!opts.command.startsWith(engine)||opts.arguments[0]!=="-I"||opts.stderr!=="pipe")throw Error("path");
+    let respond,part=0;const sent=new Promise(r=>{respond=r;});
+    return {stdin:{write:async raw=>{
+      const body=JSON.parse(raw);seenInk=body.png?.startsWith("iVBOR")&&body.png.length<110000;received++;
+    },close:async()=>respond()},
+      stderr:{readString:async()=>""},
+      stdout:{readString:async()=>{await sent;return [answer.slice(0,24),answer.slice(24),""][part++];}},wait:async()=>({exitCode:0}),kill:async()=>{}};
  }}})};
+ const empty=bmp.cloneNode();paper.prepend(empty);
+ const ghost=empty.getContext("2d");ghost.fillStyle="white";ghost.fillRect(0,0,792,1080);
+ const inkSample=testPNG(document);
+ let blankCode="";
+ try{await analyzePNG(document,empty.toDataURL());}catch(e){blankCode=e.message;}
+ ok(blankCode==="blank","reject blank images before inference");
+ const dark=document.createElement('canvas');dark.width=420;dark.height=130;
+ const dc=dark.getContext("2d");dc.fillStyle="#111";dc.fillRect(0,0,420,130);dc.fillStyle="#eee";dc.font='italic 46px "Times New Roman"';dc.fillText("x + y = 2",52,83);
+ const improved=await analyzePNG(document,dark.toDataURL());
+ ok(improved.startsWith("data:image/png"),"dark image crop and contrast");
+ window.trials={inkSample,improved};
+ let region=null;
+ const mockViewer={_pdfRenderer:{renderRegionCrops:async(n,rects)=>{region=[n,rects[0]];return [inkSample];}},
+   _iframeWindow:{PDFViewerApplication:{pdfViewer:{getPageView:n=>({viewport:{width:800,height:1080,convertToPdfPoint:(x,y)=>[x/2,540-y/2]}})}}}};
+ const hi=await pdfRegion({reader:{_internalReader:{_primaryView:mockViewer}},win:window},3,[.25,.3,.75,.4]);
+ ok(hi===inkSample&&region[0]===2&&JSON.stringify(region[1])==="[100,324,300,378]","PDF region uses page index, coordinates and page rotation");
+ q.fx.click();clickWord(q.menu,"识别自检");await draw(q);
+ ok(received===2&&q.modal.textContent.includes("自检通过"),"connection and model self-test");
+ failPipe=true;clickWord(q.modal,"重新自检");await draw(q);
+ ok(q.modal.textContent.includes("[launch]"),"distinguish launch errors");
+ IOUtils.stat=async f=>({size:disk.get(f).length});IOUtils.readUTF8=async f=>disk.get(f);
+ Components.classes["@mozilla.org/file/local;1"]={createInstance:()=>({initWithPath:()=>{}})};
+ Components.classes["@mozilla.org/process/util;1"]={createInstance:()=>({init:()=>{},exitValue:0,runwAsync(args,n,cb){
+    if(n!==7||args.includes(inkSample)||!JSON.parse(disk.get(args[5])))throw Error("unsafe arguments");
+    disk.set(args[6],answer);cb.observe(null,"process-finished");
+ }})};
+ confirm=true;clickWord(q.modal,"改用兼容模式");await draw(q);
+ ok(mode&&q.modal.textContent.includes("自检通过")&&![...disk.keys()].some(k=>k.includes("paperpin-job-")),"opt-in file fallback and cleanup");
+ failPipe=false;clickWord(q.modal,"切回内存模式");await draw(q);q.cancel();
  q.fx.click();clickWord(q.menu,"框选识别 PDF 公式");
  const qr=q.layout(),pb=q.region(paper,false,qr);
  q.veil.setPointerCapture=()=>{};
  const X=qr.root.left+pb.x,Y=qr.root.top+pb.y;
  ptr(q.veil,'pointerdown',X+30,Y+35);ptr(q.veil,'pointermove',X+182,Y+95);ptr(q.veil,'pointerup',X+182,Y+95);await draw(q);
  ok(seenInk&&q.modal.querySelector("textarea").value==="x+y=2","PDF crop to mock subprocess preview");
+ window.trials.page=q.modal.querySelector(".pp-snippet").src;
+ const beforeRetry=received;
+ clickWord(q.modal,"换尺寸识别");await draw(q);
+ ok(received===beforeRetry+1&&q.modal.querySelector('[data-method="large"]').getAttribute("aria-pressed")==="true","second scale processed");
+ clickWord(q.modal,"原图重试");await draw(q);
+ ok(received===beforeRetry+2,"unprocessed region retry");
+ clickWord(q.modal,"增强识别");await draw(q);
+ ok(received===beforeRetry+2&&q.modal.querySelector('[data-method="enhanced"]').getAttribute("aria-pressed")==="true","cached candidates switch without recomputing");
  const sampleImage=q.modal.querySelector(".pp-snippet");
  ok(near(sampleImage.naturalWidth,152)&&near(sampleImage.naturalHeight,60),"only crop pixels passed");
  clickWord(q.modal,"插入到页面");ptr(q.veil,'pointerdown',X+200,Y+265);await wait(35);await draw(q);

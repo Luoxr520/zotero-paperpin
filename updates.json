@@ -3,9 +3,9 @@
     "paperpin@local.paperpin": {
       "updates": [
         {
-          "version": "1.2.0",
-          "update_link": "https://raw.githubusercontent.com/Luoxr520/zotero-paperpin/main/dist/PaperPin-1.2.0.xpi",
-          "update_hash": "sha256:8dd24c295f1d4f2c952bc3ececd3afebec4f7a10d7215428a17a0161a732d557",
+          "version": "1.2.1",
+          "update_link": "https://raw.githubusercontent.com/Luoxr520/zotero-paperpin/main/dist/PaperPin-1.2.1.xpi",
+          "update_hash": "sha256:a97ed8b2c5b72798a19db6a5c94d30a666e7e1631d303dcf9fc0c4a2907e3be4",
           "applications": {
             "zotero": {
               "strict_min_version": "11.0",
