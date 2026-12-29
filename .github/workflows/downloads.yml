@@ -44,5 +44,12 @@ jobs:
               sha = hashlib.sha256(data).hexdigest()
               assert entry["update_hash"] == f"sha256:{sha}"
               print("Verified", url, len(data), sha)
-          assert fetch(f"{release}/SHA256SUMS.txt").decode().strip() == f"{sha}  {filename}"
+          helper = f"PaperPin-OCR-Windows-x64-{version}.zip"
+          checks = fetch(f"{release}/SHA256SUMS.txt").decode().splitlines()
+          assert f"{sha}  {filename}" in checks
+          for url in [f"{release}/{helper}", f"{raw}/dist/{helper}"]:
+              data = fetch(url)
+              digest = hashlib.sha256(data).hexdigest()
+              assert f"{digest}  {helper}" in checks
+              print("Verified", url, len(data), digest)
           PY

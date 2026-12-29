@@ -1,11 +1,9 @@
-### PaperPin 1.0.2 · 公开测试版
+## 贴图与公式 · 公开测试版
 
-在 Zotero 11 桌面端的 PDF 正文或右侧留白放置截图。支持跨页拖动、等比缩放、折叠和放大查看。
+- **手动插入**　安装 PaperPin-1.1.0.xpi，在 Zotero 11 的 PDF 阅读器中选「公式 → 插入公式」。选择模板或输入 LaTeX，预览后单击页面或右侧留白放置。双击继续编辑。
+- **本地识别**　Windows x64 用户可另下载 PaperPin-OCR-Windows-x64-1.1.0.zip，先解压到固定位置，双击 Install.cmd。出现 Ready 后把目录粘贴到「公式 → 本地组件设置」，即可框选识别印刷公式。模型仅需首次联网下载。
+- **复制结果**　支持 LaTeX、Markdown 行内和独立公式、MathML。请核对原图。
 
-**安装**　请在下方 Assets 下载 **PaperPin-1.0.2.xpi**，在 Zotero 选择「工具 → 插件 → 齿轮 → 从文件安装插件」。无需解压。旧版用户请手动覆盖安装一次，以启用 GitHub 更新检查。
+贴图和公式仅保存在本地独立图层，未嵌入原 PDF。原有用户建议先备份 paperpin-v1。已完成模拟阅读器和 Windows OCR 独立测试，真实 Zotero 集成尚未验证。
 
-**试用**　打开 PDF，按 Ctrl + V 后单击页面放置图片。若剪贴板不可用，选择「贴图 → 从文件添加图片」。图片仅保存在本机，不随 Zotero 同步或导出。
-
-本版已进行静态校验和模拟测试，未经真实 Zotero 安装和重启验证。请先用非重要截图测试。
-
-[使用说明与备份](https://github.com/Luoxr520/zotero-paperpin#readme) · [反馈问题](https://github.com/Luoxr520/zotero-paperpin/issues)
+[安装与用法](https://github.com/Luoxr520/zotero-paperpin#readme) · [本地组件说明](https://github.com/Luoxr520/zotero-paperpin/blob/main/ocr/README.md) · [反馈](https://github.com/Luoxr520/zotero-paperpin/issues)

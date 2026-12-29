@@ -2,7 +2,7 @@ name: Windows offline formula test
 on:
   push:
     branches: [formula-ocr]
-    paths: ['ocr/**', 'tests/ocr.py', '.github/workflows/ocr.yml']
+    paths: ['ocr/**', 'tests/ocr.py', '.github/workflows/ocr.yml', 'dist/PaperPin-OCR-*.zip']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,14 +11,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Verify & unpack the distributed installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content src/manifest.json -Raw | ConvertFrom-Json).version
+          $zip = "dist/PaperPin-OCR-Windows-x64-$version.zip"
+          $hash = (Get-FileHash -LiteralPath $zip).Hash.ToLower()
+          if (-not (Select-String -SimpleMatch $hash -Path dist/SHA256SUMS.txt)) {throw "Checksum mismatch"}
+          Expand-Archive -LiteralPath $zip -DestinationPath 'PaperPin local engine'
       - name: Install locally in a path containing spaces
         shell: cmd
         run: |
-          move ocr "PaperPin local engine"
-          cd "PaperPin local engine"
+          cd "PaperPin local engine\PaperPin-OCR"
           call Install.cmd --ci
           if errorlevel 1 exit /b 1
-          runtime\Scripts\python.exe -I -B ..\tests\ocr.py
+          runtime\Scripts\python.exe -I -B ..\..\tests\ocr.py

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "PaperPin · 论文贴图",
-  "version": "1.0.2",
-  "description": "在 PDF 原页或右侧留白粘贴截图，拖动、缩放并在本机保存。",
+  "name": "PaperPin · 论文贴图与公式",
+  "version": "1.1.0",
+  "description": "在 PDF 页面或留白插入可编辑公式与截图。支持 LaTeX 模板，搭配可选本地组件框选识别印刷公式。",
   "author": "PaperPin",
   "icons": {
     "48": "pin.svg",

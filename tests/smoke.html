@@ -75,10 +75,10 @@ async function run(){
  await draw(s);ok(near(card.getBoundingClientRect().width,rect.width*1.2),'zoom follows page');
  rect=card.getBoundingClientRect();s.sc.scrollTop=120;await draw(s);
  ok(near(rect.top-card.getBoundingClientRect().top,120),'PDF scroll tracking');
- card.querySelectorAll('button')[1].click();await draw(s);
+ card.querySelectorAll('button')[2].click();await draw(s);
  ok(n.fold&&card.clientWidth<85,'fold');
  ptr(card,'pointerdown',x,y);ptr(card,'pointerup',x,y);await draw(s);ok(!n.fold,'unfold');
- card.querySelector('button').click();ok(s.modal?.isConnected,'preview');s.cancel();
+ card.querySelectorAll('button')[1].click();ok(s.modal?.isConnected,'preview');s.cancel();
  s.btn.click();s.menu.querySelectorAll('button')[2].click();await draw(s);
  ok(s.marginWidth>100&&near(s.f.clientWidth+s.marginWidth,s.host.clientWidth),'virtual margin reserves space');
  rect=card.getBoundingClientRect();
@@ -118,7 +118,72 @@ async function run(){
   if(r.left<12.99||r.top<21.99||r.left+r.width>13.01+box.w||r.top+r.height>22.01+box.h)throw Error('bounds');
  }
  ok(true,'1000 randomized geometry cases');
+
+ const q=t;
+ let engine="";
+ Services.prefs={getStringPref:()=>engine,setStringPref:(k,v)=>{engine=v;},prefHasUserValue:()=>!!engine,clearUserPref:()=>{engine="";}};
+ let copied="";
+ Components.classes["@mozilla.org/widget/clipboardhelper;1"]={getService:()=>({copyString:text=>{copied=text;}})};
+ const clickWord=(parent,word)=>{const b=[...parent.querySelectorAll("button")].find(b=>b.textContent===word);if(!b)throw Error("button missing "+word);b.click();};
+ q.sc.scrollTop=0;await draw(q);
+ q.fx.click();clickWord(q.menu,"插入公式");
+ ok(q.modal.querySelector("textarea")&&!engine,"editor without model");
+ const firstEdit=q.modal.querySelector("textarea");
+ for(const [title,code] of templates){
+   const math=nativeMath(document,code);
+   if(!math||!asMath(document,new XMLSerializer().serializeToString(math)))throw Error("bad template "+title);
+ }
+ ok(true,"all 21 equation templates serialize and reload");
+ ok(!asMath(document,'<math xmlns="http://www.w3.org/1998/Math/MathML"><script>test</scr'+'ipt></math>'),"reject non-MathML content");
+ firstEdit.value="a+b";firstEdit.select();clickWord(q.modal,"分式");
+ ok(firstEdit.value==='\\frac{a+b}{b}'&&q.modal.querySelector("mfrac"),"wrap selected expression");
+ clickWord(q.modal,"复制 LaTeX");ok(copied===firstEdit.value,"copy source");
+ clickWord(q.modal,"独立 $$…$$");ok(copied==='$$\n'+firstEdit.value+'\n$$',"copy display math");
+ clickWord(q.modal,"复制 MathML");ok(copied.includes('mfrac'),"copy MathML");
+ clickWord(q.modal,"插入到页面");await draw(q);
+ const targetX=q.root.getBoundingClientRect().right-135,targetY=q.root.getBoundingClientRect().top+250;
+ ptr(q.veil,'pointermove',targetX,targetY);ptr(q.veil,'pointerdown',targetX,targetY);
+ await wait(50);await draw(q);
+ const eq=q.b.data.pins[0];
+ ok(eq.mathml&&eq.side&&eq.latex===firstEdit.value&&q.cards.get(eq.id).querySelector("mfrac"),"insert editable math in margin");
+ ok(disk.size===1&&JSON.parse(disk.get(q.b.index)).pins[0].mathml,"no PNG for native equations");
+ const newCard=q.cards.get(eq.id);
+ newCard.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+ const edit2=q.modal.querySelector("textarea");
+ edit2.value="E=mc^2";edit2.dispatchEvent(new Event("input",{bubbles:true}));
+ clickWord(q.modal,"保存修改");await draw(q);
+ ok(q.b.data.pins.length===1&&eq.latex==="E=mc^2"&&q.cards.get(eq.id).querySelector("msup"),"double click edit in place");
+ q.fx.click();clickWord(q.menu,"框选识别 PDF 公式");
+ ok(q.modal.querySelector('.pp-path'),"prompt for missing local engine");q.cancel();
+ const paper=q.page(1);const bmp=paper.ownerDocument.createElement("canvas");
+ bmp.width=792;bmp.height=1080;
+ bmp.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%";
+ const pen=bmp.getContext("2d");pen.fillStyle="#fff";pen.fillRect(0,0,792,1080);pen.fillStyle="black";pen.font="24px serif";pen.fillText("x+y=2",45,77);paper.append(bmp);
+ let seenInk=false;
+ engine="D:\\Test Dir\\PaperPin-OCR";
+ const oldExists=IOUtils.exists,oldREAD=IOUtils.readJSON;
+ IOUtils.exists=async f=>f.startsWith(engine)||oldExists(f);
+ IOUtils.readJSON=async f=>f.startsWith(engine)?{engine:"paperpin-ocr",protocol:1}:oldREAD(f);
+ window.ChromeUtils={importESModule:()=>({Subprocess:{call:async opts=>{
+    if(!opts.command.startsWith(engine)||opts.arguments[0]!=="-I")throw Error("path");
+    let msg=null;
+    return {stdin:{write:async raw=>{const body=JSON.parse(raw);seenInk=body.png?.startsWith("iVBOR")&&body.png.length<18000;msg=JSON.stringify({latex:"x+y=2",mathml:'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>2</mn></math>'});},close:async()=>{}},
+      stdout:{readString:async()=>{const out=msg;msg="";return out;}},wait:async()=>({exitCode:0}),kill:async()=>{}};
+ }}})};
+ q.fx.click();clickWord(q.menu,"框选识别 PDF 公式");
+ const qr=q.layout(),pb=q.region(paper,false,qr);
+ q.veil.setPointerCapture=()=>{};
+ const X=qr.root.left+pb.x,Y=qr.root.top+pb.y;
+ ptr(q.veil,'pointerdown',X+30,Y+35);ptr(q.veil,'pointermove',X+182,Y+95);ptr(q.veil,'pointerup',X+182,Y+95);await draw(q);
+ ok(seenInk&&q.modal.querySelector("textarea").value==="x+y=2","PDF crop to mock subprocess preview");
+ const sampleImage=q.modal.querySelector(".pp-snippet");
+ ok(near(sampleImage.naturalWidth,152)&&near(sampleImage.naturalHeight,60),"only crop pixels passed");
+ clickWord(q.modal,"插入到页面");ptr(q.veil,'pointerdown',X+200,Y+265);await wait(35);await draw(q);
+ ok(q.b.data.pins.length===2&&!q.b.data.pins[1].side&&q.b.data.pins[1].latex==="x+y=2","OCR result becomes editable inline formula");
+ await shutdown();await startup({id:"test"});const reopened=attach();await reopened.b.load;await draw(reopened);
+ ok(reopened.b.data.pins.length===2&&reopened.root.querySelectorAll(".pp-typeset math").length===2,"both formulas persist across reload");
+
  await shutdown();log("DONE");
 }
-window.onload=()=>run().catch(e=>log(e.message));
+window.onload=()=>run().catch(e=>log(e.message+" "+e.stack.split("\n").map(l=>l.slice(-30)).join(" ")));
 </script></body></html>
