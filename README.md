@@ -1,17 +1,17 @@
 # PaperPin · Zotero 论文贴图与公式
 
-把公式、手写笔记和截图放到论文的空白处或右侧留白。双击可以修改笔记或裁剪截图。选择本机识别组件后，还可以把一行印刷公式转换为 LaTeX。原始 PDF 保持不变。
+把公式、手写笔记和截图放到论文的空白处或右侧留白。双击可以修改笔记或裁剪截图。想把公式截图转为 LaTeX 时，可选择发送到智谱免费视觉模型。原始 PDF 保持不变。
 
-**[下载插件 1.3.0](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.3.0/PaperPin-1.3.0.xpi)** · [可选的 Windows x64 识别组件](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.3.0/PaperPin-OCR-Windows-x64-1.3.0.zip) · [发布页](https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.3.0) · [校验值](dist/SHA256SUMS.txt) · [English](#english)
+**[下载插件 1.4.0](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.4.0/PaperPin-1.4.0.xpi)** · [发布页](https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.4.0) · [校验值](dist/SHA256SUMS.txt) · [English](#english)
 
 > **Zotero 11 桌面端 · 公开测试版**  
-> 已通过静态校验、模拟阅读器测试和独立 Windows OCR 测试。尚未在实际 Zotero 进程中验证安装、跨进程通信和重启恢复。请先用非重要文档试用。旧版用户升级前请备份 paperpin-v1。
+> 已通过静态校验和模拟阅读器测试。测试使用模拟 API 响应，未在真实 Zotero 进程或智谱账号中验证。旧版用户升级前请备份 paperpin-v1。
 
 ## 1　安装插件
 
 下载 XPI，无需解压。在 Zotero 选择 **工具 → 插件 → 齿轮 → 从文件安装插件**。打开内置 PDF 阅读器，在工具栏找到 **贴图** 和 **公式**。如果按钮未出现，请关闭并重新打开 PDF。沿用原插件 ID 和数据目录。
 
-从 1.1.0 或 1.2.x 升级只需安装新 XPI。已安装的识别组件和模型可继续使用。文字、手写板、裁剪、手动编辑公式都不依赖识别组件。
+从 1.3.x 或更早版本升级，只需更新 XPI。从 1.4.0 起取消本地 OCR 和 Python 扩展排版。不会调用或卸载已安装的旧组件。手动输入公式、手写、贴图和裁剪仍可离线使用。仅识别图片时需要联网和个人 API 密钥。
 
 ## 2　写一条手写笔记
 
@@ -31,7 +31,7 @@
 
 ![PaperPin 的分式菜单、嵌套根号和排版预览，画面来自模拟阅读器](docs/formula-ribbon.png)
 
-*上图为模拟阅读器中的操作示例。手动编辑完全离线，无需下载识别组件。*
+*上图为模拟阅读器中的操作示例。手动编辑完全离线。*
 
 ### 试写一个分子里带根号的分式
 
@@ -52,35 +52,41 @@
 | 撤销和恢复 | 使用 **Ctrl + Z** 和 **Ctrl + Y**，或点编辑栏的箭头 |
 | 精修源码 | 填完必填框后切换到 **LaTeX**，可直接修改预设中的固定部分。识别结果默认打开源码模式 |
 
-图形工具栏提供 103 个结构模板和常用公式。输入框可以嵌套，固定符号或复杂源码不一定能全部还原为分格。这里的图形编辑基于 MathML 与 LaTeX 子集，未实现手写转公式、完整 UnicodeMath 解析或 DOCX 导出。安装识别组件后还可调用本地扩展排版。LaTeX 模式可直接粘贴不带美元符号的源码，例如
+图形工具栏提供 103 个结构模板和常用公式。输入框可以嵌套，固定符号或复杂源码不一定能全部还原为分格。这里的图形编辑基于 MathML 与 LaTeX 子集，未实现手写转公式、完整 UnicodeMath 解析或 DOCX 导出。遇到尚不支持的命令，可先复制源码或修改为支持的写法。LaTeX 模式可直接粘贴不带美元符号的源码，例如
 
 ```tex
 \int_{0}^{1} x^2\,dx=\frac{1}{3}
 ```
 
-## 4　框选识别公式（可选）
+## 4　在线识别公式（可选）
 
-1. 下载 Windows x64 识别组件，解压到可写的固定位置，在 PaperPin-OCR 目录双击 **Install.cmd**。首次联网安装，看到 **Ready** 后复制显示的路径。
-2. 在 **公式 → 本地组件设置** 粘贴路径并确认。仅连接你信任的目录。详见[组件说明](ocr/README.md)。
-3. 点 **公式 → 识别自检**。它先检查程序通信，再用内置图片识别 `x+y=2`，不会读取论文。通过后选 **公式 → 框选识别 PDF 公式**，拖框圈出一行印刷公式。也可选择 **识别剪贴板公式**，或在已有贴图上点击 **ƒx**。
-4. 对照截图检查结果。默认选 **增强识别**。若底色不均匀，点 **复杂背景**，再用 **查看净图 / 查看原图** 对照笔画。点 **换尺寸识别** 或 **原图重试** 可以再试。可切换回本次已有的结果。可以编辑源码、复制 LaTeX、行内或独立公式、MathML，或点 **插入到页面** 把结果作为可编辑公式放到空白处。
+PaperPin 固定调用智谱 [GLM-4.6V-Flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)。官方目前列为免费视觉模型。平台可能限流或调整免费政策，实际以[平台定价](https://open.bigmodel.cn/pricing)为准。请求失败时不会自动重试、切换模型或切换服务。
 
-**复杂背景** 会分区估算底色，减弱阴影、渐变、彩色高亮边缘和浅网格线，并尝试处理深色底和透明底。遇到图案和笔画重叠、细分数线缺失时，先缩小选区，再对比原图。净图只用于本次识别，保留截图时仍保存原始选区。
+### 第一次设置
 
-识别走本地 CPU，首次安装后可离线运行。请放大页面再框选，避开公式编号和正文。手写、多行推导、密集矩阵、上下标等可能出错。复制到其他编辑器时，请选择对方支持的公式格式。
+![在线识别设置与样图自检，模拟阅读器截图](docs/online-settings.png)
 
-### 截图空白或没有结果
+1. 在[智谱密钥管理](https://bigmodel.cn/usercenter/proj-mgmt/apikeys)创建 **模型标准 API** 密钥。个人套餐或团队套餐密钥不能通用。详见[官方快速开始](https://docs.bigmodel.cn/cn/guide/start/quick-start)。
+2. 打开一篇 PDF，点 **公式 → 在线识别设置**。粘贴密钥，点 **使用密钥**。默认退出 Zotero 即失效。勾选 **在本机加密记住** 后，插件使用 Zotero 的系统密钥库加密。若加密不可用，取消勾选后仅在本次使用。
+3. 点 **发送样图自检**。这一步只向智谱发送内置的 `x+y=2` 样图。也可以直接开始框选。
 
-| 现象 | 处理方法 |
+### 识别、修改与插入
+
+1. 选择 **公式 → 框选识别 PDF 公式**，圈出一条公式。也可以选 **识别剪贴板公式**，或在贴图上点 **ƒx**。先裁剪再识别，就只会处理裁剪范围。
+2. 预览默认显示 **原图**。可以切换 **增强图、复杂背景、放大净图**。阴影、渐变、高亮或网格覆盖公式时，试试 **复杂背景**。留意细分数线和上标有没有被一起去除。切换预览只在本机进行。
+3. 点击 **发送到智谱识别**，会将当前预览对应的 PNG 和固定的转录指令交给智谱。切换图片后需再次点发送才会重新识别。可随时停止等待，已发送的信息无法撤回。
+4. 核对结果，特别留意负号、根式、上下标、数字 1 和字母 I。视觉模型也可能补写原图没有的内容。可编辑或复制 LaTeX，排版预览成功后可复制 MathML 或插入页面。
+
+### 常见问题
+
+| 提示 | 处理方法 |
 | --- | --- |
-| 识别框中看不到公式 | 确认 PDF 已加载，稍放大后重选。也可用 **Win + Shift + S** 截图后点 **公式 → 识别剪贴板公式** |
-| `setup` | 选择同时含有 worker.py、paperpin-engine.json、runtime 和 models 的目录。使用 Git 克隆安装时通常是仓库中的 ocr 子目录 |
-| `module`、`launch`、`pipe`、`reply` 或 `runtime` | 打开 **公式 → 识别自检**，点 **改用兼容模式**，同意后会重新自检。仍失败时请记下方括号中的代码和退出码 |
-| `files` 或 `cleanup` | 检查所选组件的 cache 文件夹能否读写，并检查是否有遗留任务目录 |
-| `install` | 检查依赖和模型是否完整。仅在安装确实不完整时，再运行 Install.cmd |
-| 自检通过但有错字 | 比较不同识别结果，尤其核对数字 1、字母 I 和 l、负号、变量、积分限、根号范围和上下标。自检通过只表示模型可以处理样图 |
-
-默认内存模式通过进程管道传递选区。**兼容模式需手动启用**，会将识别或扩展排版的输入和结果暂存在组件的 `cache/paperpin-job-*` 下，完成后尝试删除。请用未同步的本机目录，异常退出后可能有残留。可以从 **识别自检** 切回内存模式。
+| key、auth、locked | 在 **在线识别设置** 里重新输入模型标准 API 密钥。加密失败时取消勾选本机保存 |
+| limit、server、timeout | 稍后重试。限流时无需反复点击 |
+| access、model | 在智谱平台确认当前账号能否使用 GLM-4.6V-Flash 及最新免费政策 |
+| network | 检查能否连接 open.bigmodel.cn |
+| 图片没有公式、结果太长 | 放大论文，缩小选区，排除编号和正文。选择其他预览后再次点发送 |
+| 可复制源码但无法预览 | 本地排版仅支持 LaTeX 子集。先复制源码，或在插件中简化不支持的命令 |
 
 ## 5　贴图、裁剪和恢复
 
@@ -107,19 +113,20 @@
 
 - 贴图、裁剪范围、公式、文字、手绘笔迹和坐标保存在 Zotero 数据目录的 `paperpin-v1/<库编号>-<附件键>/` 下。看到「已保存到本机」后，可关闭再打开论文核对位置。备份时请关闭 Zotero，复制整个 `paperpin-v1` 文件夹。
 - 这些内容只在本机显示，不随 Zotero 同步，也不会出现在原生 PDF 打印、导出或分享中。卸载插件或删除论文不会自动清理这些图片。
-- 插件不上传截图或论文。截图以普通 PNG 文件保存。Zotero 检查插件更新时会访问 GitHub。
+- **仅点击发送时，预览图片才会离开本机。** 若使用剪贴板或贴图原图，预览可能包含整张截图。插件不会附带 PDF 文件、文献元数据、笔记、手动修改的源码或本机路径。服务商按其条款处理提交内容，请勿发送保密材料。贴图以普通 PNG 保存。Zotero 检查插件更新时会访问 GitHub。
+- **清除密钥** 只移除插件保存的密钥。撤销密钥请在智谱平台办理。请勿在反馈、截图或仓库中公开个人密钥。
 - 推荐使用连续单页布局。分屏只支持主视图。双页同排、旋转页面或替换 PDF 后，定位可能不准确。
 - [提交问题](https://github.com/Luoxr520/zotero-paperpin/issues/new)时请写明操作系统、Zotero 版本、插件版本和复现步骤，隐藏私密文献及个人路径。
 
 ## English
 
-[Download the XPI](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.3.0/PaperPin-1.3.0.xpi) for Zotero 11 desktop. Open **Tools → Plugins → gear → Install Plugin From File**. The UI is in Chinese. Select **公式 → 插入公式** to insert a formula without a model. Choose a gallery such as **分式** (fractions) and click a thumbnail. Fill the boxes, press Tab or Shift+Tab to move, and insert a nested structure or symbol at the cursor. Switch to LaTeX for direct source editing. Click **插入到页面**, then click a blank area. Double-click to edit. **贴图 → 打开右侧留白** opens a virtual margin. Ctrl+V pastes an image.
+[Download the XPI](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.4.0/PaperPin-1.4.0.xpi) for Zotero 11 desktop. Open **Tools → Plugins → gear → Install Plugin From File**. The UI is in Chinese. Select **公式 → 插入公式** to insert a formula without a model. Choose a gallery such as **分式** (fractions) and click a thumbnail. Fill the boxes, press Tab or Shift+Tab to move, and insert a nested structure or symbol at the cursor. Switch to LaTeX for direct source editing. Click **插入到页面**, then click a blank area. Double-click to edit. **贴图 → 打开右侧留白** opens a virtual margin. Ctrl+V pastes an image.
 
 Choose **插入手写文字** for typed notes with local handwriting fonts, or **手写板** to draw with a pen or mouse. Formula styles preserve the source. Double-click a note or drawing to edit it. Hover over an image, select **裁剪**, adjust the selection, then click **应用裁剪**. Use **恢复原图** and apply again to restore it. Cropping retains the full image on disk and is unsuitable for redaction.
 
-For optional offline OCR on Windows x64, [download the helper](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.3.0/PaperPin-OCR-Windows-x64-1.3.0.zip). Extract to a permanent location and run Install.cmd once with internet access. Connect the trusted path shown after Ready under **公式 → 本地组件设置**. Select **公式 → 框选识别 PDF 公式** and drag around a single printed equation. For shadows, highlights or grid lines, try **复杂背景**. Compare the processed image (**查看净图**) with the original (**查看原图**). Verify the output. Screenshots are processed locally. The helper is a separate download.
+Online OCR is optional. Version 1.4.0 removes the Python helper. Create a [standard model API key](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) and open **公式 → 在线识别设置**. Paste your own key, click **使用密钥**, and optionally send the built-in test image with **发送样图自检**. By default the key stays in memory. Encrypted storage is opt-in.
 
-Run **公式 → 识别自检** to test the engine on a built-in sample. When subprocess communication fails, **改用兼容模式** enables an optional local file transport. It uses temporary request and result files under the engine's cache directory. Use a non-synced folder. Interrupted jobs may leave files behind. Check the formula against the original image. The engine can misread symbols and complex equations.
+Select **公式 → 框选识别 PDF 公式**. Review the image and click **发送到智谱识别** to send it directly to Zhipu. The model is fixed to [GLM-4.6V-Flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash), currently listed as free. Availability, limits and pricing may change. No automatic retries or paid fallback. Avoid sensitive material. Check the returned LaTeX against the image. The smoke test uses mocked responses.
 
 Local overlays in the Zotero data directory under `paperpin-v1` are excluded from sync, printing and PDF export. This is a preview release. Live Zotero integration is unverified.
 
@@ -132,6 +139,6 @@ node --check src/bootstrap.js
 python build.py
 ```
 
-构建脚本生成 `dist/` 中的 XPI、可选组件 ZIP 与校验值，并同步更新 `updates.json`。打开 [tests/smoke.html](tests/smoke.html) 的本地副本运行模拟测试，保留目录结构。测试使用模拟剪贴板和内存存储，出现模拟磁盘写满警告属于预期，最后应显示 `DONE`。
+构建脚本生成 `dist/` 中的 XPI 和校验值，并同步更新 `updates.json`。打开 [tests/smoke.html](tests/smoke.html) 的本地副本运行模拟测试，保留目录结构。测试使用模拟剪贴板、内存存储和模拟网络请求，出现模拟磁盘写满警告属于预期，最后应显示 `DONE`。
 
 [MIT License](LICENSE)

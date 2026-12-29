@@ -35,20 +35,6 @@ update = {
 }
 data = {"addons": {app["id"]: {"updates": [update]}}}
 (root / "updates.json").write_bytes((json.dumps(data, indent=2) + "\n").encode())
-# The optional Windows installer acquires weights only during local setup.
-helper = output / f"PaperPin-OCR-Windows-x64-{version}.zip"
-with zipfile.ZipFile(helper, "w") as z:
-    for name in ["Install.cmd", "setup_models.py", "worker.py", "requirements.txt", "README.md", "LICENSE"]:
-        f = root / name if name == "LICENSE" else root / "ocr" / name
-        info = zipfile.ZipInfo("PaperPin-OCR/" + name, date_time=(2026, 1, 1, 0, 0, 0))
-        info.create_system = 3
-        info.external_attr = 0o100644 << 16
-        content = f.read_bytes().replace(b"\r\n", b"\n")
-        if name.endswith(".cmd"):
-            content = content.replace(b"\n", b"\r\n")
-        z.writestr(info, content)
-with zipfile.ZipFile(helper) as z:
-    assert z.testzip() is None
-checksums = "".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in (xpi, helper))
+checksums = f"{digest}  {xpi.name}\n"
 (output / "SHA256SUMS.txt").write_bytes(checksums.encode())
 print(checksums)

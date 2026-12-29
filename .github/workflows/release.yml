@@ -25,6 +25,6 @@ jobs:
         run: |
           version=$(python3 -c "import json; print(json.load(open('src/manifest.json'))['version'])")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh release create "v$version" "dist/PaperPin-$version.xpi" "dist/PaperPin-OCR-Windows-x64-$version.zip" dist/SHA256SUMS.txt \
+          gh release create "v$version" "dist/PaperPin-$version.xpi" dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "PaperPin $version · Zotero 11 贴图与公式" \
             --notes-file RELEASE.md --prerelease

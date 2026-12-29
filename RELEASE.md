@@ -1,11 +1,15 @@
-## PaperPin 1.3.0 · 手写笔记、截图裁剪和复杂背景识别
+## PaperPin 1.4.0 · 在线公式识别
 
-**[下载 PaperPin-1.3.0.xpi](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.3.0/PaperPin-1.3.0.xpi)**。在 Zotero 11 中选择 **工具 → 插件 → 齿轮 → 从文件安装插件**。已有 1.1.0 或 1.2.x 识别组件可继续使用，无需重装模型。第一次使用 OCR 再下载 Windows x64 组件。
+**[下载 PaperPin-1.4.0.xpi](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.4.0/PaperPin-1.4.0.xpi)**。在 Zotero 11 选择 **工具 → 插件 → 齿轮 → 从文件安装插件**。
 
-1. **手写笔记**　点 **贴图 → 插入手写文字**，键入文字后选手写体或行楷。公式预览上方也可选字体和墨色。想自己写，点 **公式 → 手写板**。放置后双击可继续编辑。字体取自本机，手写板保留原笔迹，不会自动转成公式。
-2. **截图裁剪**　悬停贴图点 **裁剪**，拖动边角，点 **应用裁剪**。再进裁剪可选 **恢复原图** 并应用。完整截图仍保存在本机，裁剪不能用于隐去机密信息。贴图的 **ƒx** 只识别可见区域。
-3. **复杂背景识别**　默认增强识别会尝试减弱底纹。遇到阴影、高亮、网格或深色底可点 **复杂背景**，用 **查看净图** 检查笔画。可以对比原图，修改 LaTeX 后插入。
+本版移除离线 OCR 及依赖 Python 的扩展排版，仅需安装 XPI。不会启动或删除旧组件。文字、手写、贴图、裁剪和内置公式编辑仍可离线使用。部分复杂 LaTeX 命令只能复制源码。
 
-模拟阅读器检查和 Windows 独立组件测试通过。内置样例 `x+y=2` 在八种合成背景上经处理后均识别正确。分式样例仍出现斜体数字 `1` 被识别为字母 `I`。这些测试不代表真实论文的识别率。请核对上下标、数字和运算符。尚未在实际 Zotero 进程中验证。
+1. 在[智谱密钥管理](https://bigmodel.cn/usercenter/proj-mgmt/apikeys)创建个人的 **模型标准 API** 密钥。
+2. 打开 PDF，在 **公式 → 在线识别设置** 中粘贴密钥，点 **使用密钥**。默认只在本次运行生效，可勾选本机加密保存。点击 **发送样图自检** 可单独测试连接。
+3. 用 **公式 → 框选识别 PDF 公式** 选取一行，先核对图片，再点 **发送到智谱识别**。彩色高亮、深色底或阴影可试 **复杂背景**。返回的 LaTeX 可以修改、复制，排版成功后可以插入页面。
 
-[图文说明与排查步骤](https://github.com/Luoxr520/zotero-paperpin#readme) · [反馈](https://github.com/Luoxr520/zotero-paperpin/issues)
+仅在点击发送后把预览图片发给智谱，请勿上传敏感内容。固定使用官方当前列为免费的 [GLM-4.6V-Flash](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash)，可能限流或调整政策。无自动重试或付费回退。
+
+通过打包校验与 123 项模拟阅读器检查。在线接口使用模拟响应，尚未用真实密钥或实际 Zotero 进程验证。请核对识别结果。
+
+[设置图与说明](https://github.com/Luoxr520/zotero-paperpin#readme) · [反馈](https://github.com/Luoxr520/zotero-paperpin/issues)

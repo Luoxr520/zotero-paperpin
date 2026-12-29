@@ -187,14 +187,25 @@ async function run(){
  ok(true,'1000 randomized geometry cases');
 
  const q=t;
- let engine="";
- Services.prefs={getStringPref:()=>engine,setStringPref:(k,v)=>{engine=v;},prefHasUserValue:()=>!!engine,clearUserPref:()=>{engine="";}};
+ let sealed="",allowSave=true;
+ Services.prefs={getStringPref:(name,def)=>name===KEY_PREF?sealed:def,setStringPref:(name,v)=>{if(name!==KEY_PREF)throw Error("unexpected pref");sealed=v;},clearUserPref:()=>{sealed="";}};
+ const dummy="mock-test-only.000000000";
+ Zotero.OSKeyStore={encrypt:async k=>{if(!allowSave)throw Error("unavailable");return "opaque";},decrypt:async() =>dummy,isEncrypted:x=>x==="opaque"};
+ const calls=[];
+ let mockStatus=200,reply="$$x+y=2$$",finish="stop",hold=false;
+ window.fetch=async(url,options)=>{
+   const body=JSON.parse(options.body);
+   calls.push({url,options,body});
+   if(hold)return new Promise((resolve,reject)=>options.signal.addEventListener("abort",()=>reject(Error("abort"))));
+   const json=mockStatus===200?{choices:[{message:{content:reply},finish_reason:finish}]}:{error:{message:dummy}};
+   return new Response(JSON.stringify(json),{status:mockStatus});
+ };
  let copied="";
  Components.classes["@mozilla.org/widget/clipboardhelper;1"]={getService:()=>({copyString:text=>{copied=text;}})};
  const clickWord=(parent,word)=>{const b=[...parent.querySelectorAll("button")].find(b=>b.textContent===word);if(!b)throw Error("button missing "+word);b.click();};
  q.sc.scrollTop=0;await draw(q);
  q.fx.click();clickWord(q.menu,"插入公式");
- ok(q.modal.querySelector("textarea")&&!engine,"editor without model");
+ ok(q.modal.querySelector("textarea")&&!keyReady()&&!calls.length,"editor without model");
  const firstEdit=q.modal.querySelector("textarea");
  let count=0;
  for(const [title,icon,sections] of [...STRUCTURES,["常用公式","x",RECIPES]]){
@@ -277,29 +288,15 @@ async function run(){
  edit2.value="E=mc^2";edit2.dispatchEvent(new Event("input",{bubbles:true}));
  clickWord(q.modal,"保存修改");await draw(q);
  ok(q.b.data.pins.length===1&&eq.latex==="E=mc^2"&&q.cards.get(eq.id).querySelector("msup"),"double click edit in place");
- q.fx.click();clickWord(q.menu,"框选识别 PDF 公式");
- ok(q.modal.querySelector('.pp-path'),"prompt for missing local engine");q.cancel();
+ q.fx.click();clickWord(q.menu,"在线识别设置");
+ ok(q.modal.querySelector('input[type="password"]')&&!calls.length,"opening key settings never submits anything");
+ clickWord(q.modal,"发送样图自检");await draw(q);
+ ok(calls.length===0&&q.modal.textContent.includes("API Key"),"no key blocks self-test");q.cancel();
  const paper=q.page(1);const bmp=paper.ownerDocument.createElement("canvas");
  bmp.width=792;bmp.height=1080;
  bmp.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%";
  const pen=bmp.getContext("2d");pen.fillStyle="#fff";pen.fillRect(0,0,792,1080);pen.fillStyle="black";pen.font="24px serif";pen.fillText("x+y=2",45,77);paper.append(bmp);
- let seenInk=false,mode=false,failPipe=false,received=0;
- engine="D:\\Test Dir\\PaperPin-OCR";
- Services.prefs.getBoolPref=()=>mode;Services.prefs.setBoolPref=(_,v)=>{mode=v;};
- const oldExists=IOUtils.exists,oldREAD=IOUtils.readJSON;
- IOUtils.exists=async f=>f.startsWith(engine)||oldExists(f);
- IOUtils.readJSON=async f=>f.startsWith(engine)?{engine:"paperpin-ocr",protocol:1}:oldREAD(f);
- const answer=JSON.stringify({latex:"x+y=2",mathml:'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>+</mo><mi>y</mi><mo>=</mo><mn>2</mn></math>'});
- window.ChromeUtils={importESModule:()=>({Subprocess:{call:async opts=>{
-    if(failPipe)throw Error("pipe unavailable");
-    if(!opts.command.startsWith(engine)||opts.arguments[0]!=="-I"||opts.stderr!=="pipe")throw Error("path");
-    let respond,part=0;const sent=new Promise(r=>{respond=r;});
-    return {stdin:{write:async raw=>{
-      const body=JSON.parse(raw);seenInk=body.png?.startsWith("iVBOR")&&body.png.length<110000;received++;
-    },close:async()=>respond()},
-      stderr:{readString:async()=>""},
-      stdout:{readString:async()=>{await sent;return [answer.slice(0,24),answer.slice(24),""][part++];}},wait:async()=>({exitCode:0}),kill:async()=>{}};
- }}})};
+
  const empty=bmp.cloneNode();paper.prepend(empty);
  const ghost=empty.getContext("2d");ghost.fillStyle="white";ghost.fillRect(0,0,792,1080);
  const inkSample=testPNG(document);
@@ -328,44 +325,69 @@ async function run(){
    _iframeWindow:{PDFViewerApplication:{pdfViewer:{getPageView:n=>({viewport:{width:800,height:1080,convertToPdfPoint:(x,y)=>[x/2,540-y/2]}})}}}};
  const hi=await pdfRegion({reader:{_internalReader:{_primaryView:mockViewer}},win:window},3,[.25,.3,.75,.4]);
  ok(hi===inkSample&&region[0]===2&&JSON.stringify(region[1])==="[100,324,300,378]","PDF region uses page index, coordinates and page rotation");
- q.fx.click();clickWord(q.menu,"识别自检");await draw(q);
- ok(received===2&&q.modal.textContent.includes("自检通过"),"connection and model self-test");
- failPipe=true;clickWord(q.modal,"重新自检");await draw(q);
- ok(q.modal.textContent.includes("[launch]"),"distinguish launch errors");
- IOUtils.stat=async f=>({size:disk.get(f).length});IOUtils.readUTF8=async f=>disk.get(f);
- Components.classes["@mozilla.org/file/local;1"]={createInstance:()=>({initWithPath:()=>{}})};
- Components.classes["@mozilla.org/process/util;1"]={createInstance:()=>({init:()=>{},exitValue:0,runwAsync(args,n,cb){
-    if(n!==7||args.includes(inkSample)||!JSON.parse(disk.get(args[5])))throw Error("unsafe arguments");
-    disk.set(args[6],answer);cb.observe(null,"process-finished");
- }})};
- confirm=true;clickWord(q.modal,"改用兼容模式");await draw(q);
- ok(mode&&q.modal.textContent.includes("自检通过")&&![...disk.keys()].some(k=>k.includes("paperpin-job-")),"opt-in file fallback and cleanup");
- failPipe=false;clickWord(q.modal,"切回内存模式");await draw(q);q.cancel();
+ q.fx.click();clickWord(q.menu,"在线识别设置");await draw(q);
+ const apiField=q.modal.querySelector(".pp-path"),rememberKey=q.modal.querySelector("input[type=checkbox]");
+ apiField.value=dummy;rememberKey.checked=true;allowSave=false;
+ clickWord(q.modal,"使用密钥");await draw(q);
+ ok(!keyReady()&&!sealed&&q.modal.textContent.includes("无法加密"),"no plaintext fallback on keystore failure");
+ allowSave=true;clickWord(q.modal,"使用密钥");await draw(q);
+ ok(storedKey()==="opaque"&&keyReady()&&!sessionKey&&!apiField.value&&!calls.length,"opt-in encrypted key only");
+ clickWord(q.modal,"发送样图自检");await draw(q);
+ ok(calls.length===1&&q.modal.textContent.includes("自检通过")&&calls[0].body.messages[0].content[0].image_url.url===inkSample.split(",")[1],"self-test sends only the built-in image on explicit request");
+ clickWord(q.modal,"清除密钥");await draw(q);
+ ok(!keyReady()&&!sealed,"forget persistent key");
+ apiField.value=dummy;clickWord(q.modal,"使用密钥");await draw(q);
+ ok(!sealed&&sessionKey===dummy&&!apiField.value,"session key not in prefs or DOM");
+ for(const [code,id] of [[401,"auth"],[429,"limit"],[403,"access"],[500,"server"]]){
+   const count=calls.length;mockStatus=code;clickWord(q.modal,"发送样图自检");await draw(q);
+   ok(calls.length===count+1&&q.modal.textContent.includes("["+id+"]")&&!q.modal.textContent.includes(dummy),"no retry, billing fallback or error echo for "+code);
+ }
+ mockStatus=200;finish="length";clickWord(q.modal,"发送样图自检");await draw(q);
+ ok(q.modal.textContent.includes("[length]"),"reject truncated content");
+ finish="stop";reply="NO_FORMULA";clickWord(q.modal,"发送样图自检");await draw(q);
+ ok(q.modal.textContent.includes("[empty]"),"empty detection");
+ reply="\\[x+y=2\\]";q.cancel();
+ ok(nativeMath(document,"\\operatorname{arg max}_{a}x")?.textContent.includes("arg max"),"operator words keep internal spaces");
+ ok(nativeMath(document,"\\begin{aligned}x&=1\\\\y&=2\\end{aligned}")?.querySelectorAll("mtr").length===2,"aligned OCR expressions");
+ const preSelect=calls.length;
  q.fx.click();clickWord(q.menu,"框选识别 PDF 公式");
  const qr=q.layout(),pb=q.region(paper,false,qr);
  q.veil.setPointerCapture=()=>{};
  const X=qr.root.left+pb.x,Y=qr.root.top+pb.y;
  ptr(q.veil,'pointerdown',X+30,Y+35);ptr(q.veil,'pointermove',X+182,Y+95);ptr(q.veil,'pointerup',X+182,Y+95);await draw(q);
- ok(seenInk&&q.modal.querySelector("textarea").value==="x+y=2","PDF crop to mock subprocess preview");
+ const input=q.modal.querySelector("textarea");
+ ok(calls.length===preSelect&&!input.value&&q.modal.textContent.includes("智谱"),"no upload on selection");
  window.trials.page=q.modal.querySelector(".pp-snippet").src;
- const beforeRetry=received;
- clickWord(q.modal,"换尺寸识别");await draw(q);
- ok(received===beforeRetry+1&&q.modal.querySelector('[data-method="large"]').getAttribute("aria-pressed")==="true","second scale processed");
- clickWord(q.modal,"原图重试");await draw(q);
- ok(received===beforeRetry+2,"unprocessed region retry");
- clickWord(q.modal,"增强识别");await draw(q);
- ok(received===beforeRetry+2&&q.modal.querySelector('[data-method="enhanced"]').getAttribute("aria-pressed")==="true","cached candidates switch without recomputing");
- clickWord(q.modal,"复杂背景");await draw(q);
- ok(received===beforeRetry+3&&q.modal.querySelector('[data-method="adaptive"]').getAttribute("aria-pressed")==="true","adaptive OCR retry");
- clickWord(q.modal,"查看净图");await draw(q);
- ok(q.modal.querySelector(".pp-snippet").src!==window.trials.page&&q.modal.textContent.includes("识别净图"),"preview actual processed input");
- clickWord(q.modal,"查看原图");clickWord(q.modal,"增强识别");await draw(q);
- ok(q.modal.querySelector(".pp-snippet").src===window.trials.page&&received===beforeRetry+3,"original remains available without extra OCR");
+ clickWord(q.modal,"发送到智谱识别");await draw(q);
+ const outbound=calls.at(-1);
+ ok(calls.length===preSelect+1&&input.value==="x+y=2","online response to editable LaTeX");
+ ok(outbound.url==="https://open.bigmodel.cn/api/paas/v4/chat/completions"&&outbound.options.method==="POST"&&outbound.options.headers.Authorization==="Bearer "+dummy&&outbound.options.redirect==="error"&&outbound.options.credentials==="omit","fixed endpoint and no redirects or cookies");
+ ok(outbound.body.model==="glm-4.6v-flash"&&outbound.body.thinking.type==="disabled"&&outbound.body.messages.length===1&&outbound.body.messages[0].content.length===2&&!outbound.options.body.includes(dummy),"free model only");
+ ok(outbound.body.messages[0].content[0].image_url.url===window.trials.page.split(",")[1],"only the preview image is sent");
+ const beforeRetry=calls.length;
+ for(const option of ["放大净图","增强图","复杂背景"]){clickWord(q.modal,option);await draw(q);}
+ ok(calls.length===beforeRetry&&q.modal.querySelector('[data-method="adaptive"]').getAttribute("aria-pressed")==="true","preprocessing never uploads");
+ const cleaned=q.modal.querySelector(".pp-snippet").src;
+ ok(cleaned!==window.trials.page&&q.modal.textContent.includes("识别净图"),"show actual processed input");
+ reply="\x60\x60\x60latex\n\\frac{1}{2}\n\x60\x60\x60";
+ clickWord(q.modal,"发送到智谱识别");await draw(q);
+ ok(calls.length===beforeRetry+1&&calls.at(-1).body.messages[0].content[0].image_url.url===cleaned.split(",")[1]&&input.value==="\\frac{1}{2}"&&q.modal.querySelector(".pp-render mfrac"),"fenced LaTeX and clean image");
+ clickWord(q.modal,"原图");await draw(q);
+ ok(q.modal.querySelector(".pp-snippet").src===window.trials.page&&input.value==="x+y=2"&&calls.length===beforeRetry+1,"restore cached result without extra requests");
+ mockStatus=429;clickWord(q.modal,"发送到智谱识别");await draw(q);
+ ok(input.value==="x+y=2"&&q.modal.textContent.includes("[limit]"),"retain result after rate limit");
+ mockStatus=200;hold=true;clickWord(q.modal,"发送到智谱识别");await draw(q);clickWord(q.modal,"停止等待");await draw(q);
+ ok(calls.at(-1).options.signal.aborted&&!q.formulaJob&&input.value==="x+y=2","abort without replacing previous result");
+ hold=false;
+ const countInEditor=calls.length;typeIn(input,"x+y=4");await draw(q);
+ ok(calls.length===countInEditor,"manual corrections never leave the reader");
+ typeIn(input,"x+y=2");await draw(q);
  const sampleImage=q.modal.querySelector(".pp-snippet");
  ok(near(sampleImage.naturalWidth,152)&&near(sampleImage.naturalHeight,60),"only crop pixels passed");
  clickWord(q.modal,"插入到页面");ptr(q.veil,'pointerdown',X+200,Y+265);await wait(35);await draw(q);
  ok(q.b.data.pins.length===2&&!q.b.data.pins[1].side&&q.b.data.pins[1].latex==="x+y=2","OCR result becomes editable inline formula");
  await shutdown();await startup({id:"test"});const reopened=attach();await reopened.b.load;await draw(reopened);
+ ok(!keyReady()&&![...disk.values()].some(v=>String(v).includes(dummy)),"session key discarded and absent from notes");
  ok(reopened.b.data.pins.length===2&&reopened.root.querySelectorAll(".pp-typeset math").length===2,"both formulas persist across reload");
 
  const notes=reopened;
