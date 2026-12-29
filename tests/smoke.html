@@ -1,0 +1,124 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}#split-view{position:absolute;top:41px;bottom:0;left:0;width:1300px;height:850px;display:flex}.primary-view{display:flex;position:relative;overflow:hidden;flex-grow:1}.toolbar{height:41px;display:flex;justify-content:space-between}#output{position:fixed;top:42px;right:0;z-index:9000;pointer-events:none;background:white;font:12px/1.3 monospace;padding:10px;max-height:90vh;overflow:auto}</style></head>
+<body style="--bottom-placeholder-height:0px;--toolbar-placeholder-width:0px"><div id="reader-ui"><div class="toolbar"><div class="start"></div><div class="center"></div><div class="end"><div class="custom-sections"></div></div></div></div>
+<div id="split-view"><div class="primary-view" id="primary-view"><iframe style="width:100%;height:100%;border:0" class="loaded" srcdoc="<!doctype html><style>body{margin:0}.page{background:#f0f6fa} #viewerContainer{position:absolute;inset:0;overflow:auto}.page{width:660px !important;height:900px !important;margin:8px auto 16px;position:relative;border:0!important}</style><div id='viewerContainer'><div id='viewer' class='pdfViewer'><div class='page' data-page-number='1'></div><div class='page' data-page-number='2'></div></div></div>"></iframe></div></div>
+<pre id="output">running</pre>
+<script>
+var out=document.getElementById("output");
+function log(x){out.textContent+='\n'+x;}
+window.onerror=(m,u,l)=>log(m+" line "+l);
+window.onunhandledrejection=e=>log("unhandled: "+e.reason);
+const disk=new Map(), errs=[];
+let signal,confirm=true,fail=false;
+const Zotero={
+  initializationPromise:Promise.resolve(),DataDirectory:{dir:"test"},Items:{get:id=>({libraryID:1,key:'A00000'+id})},getMainWindow:()=>window,
+  Reader:{_readers:[],registerEventListener:(type,fn)=>signal=fn,unregisterEventListener:()=>signal=null},logError:e=>{errs.push(String(e));log("warn "+e);}
+};
+const PathUtils={join:(...a)=>a.join('/')}, Services={prompt:{confirm:()=>confirm}};
+const IOUtils={
+  exists:async k=>disk.has(k),readJSON:async k=>JSON.parse(disk.get(k)),read:async k=>disk.get(k),
+  writeUTF8:async(k,s)=>{if(fail)throw Error('simulated disk full');disk.set(k,s);},
+  write:async(k,s)=>disk.set(k,s),makeDirectory:async()=>{},remove:async k=>disk.delete(k)
+};
+</script>
+<script src="../src/bootstrap.js"></script>
+<script>
+const ok=(v,t)=>{if(!v)throw Error('FAIL '+t);log('PASS '+t);};
+const near=(a,b)=>Math.abs(a-b)<2;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const reader={itemID:1,type:'pdf',_iframeWindow:window,navigate:({pageIndex})=>{reader.last=pageIndex;}};
+function attach(){
+ const se=document.querySelector(".custom-sections");se.replaceChildren();
+ signal({reader,doc:document,append:b=>se.append(b)});
+ return sessions.get(document);
+}
+async function draw(s){await wait(40);s.paint();await wait(5);}
+async function run(){
+ await startup({id:"test"});const s=attach();await s.b.load;await draw(s);
+ ok(s.sc&&s.btn.isConnected&&s.host.clientWidth>500,"Zotero 11 styles, toolbar hook and PDF iframe");
+ attach();ok(sessions.size===1&&document.querySelectorAll("#pp-main").length===1,'idempotent toolbar redraw');
+ const b=s.b;
+ s.btn.click();ok(!s.menu.hidden&&s.menu.getBoundingClientRect().width>140,"menu opened");
+ const c=document.createElement('canvas');c.width=600;c.height=300;
+ const ctx=c.getContext('2d');ctx.fillStyle='#7c3';ctx.fillRect(0,0,600,300);
+ const png=c.toDataURL('image/png');
+ const sample=decode(png.split(',')[1]);
+ ok(pngURL(sample)===png,'lossless clipboard byte conversion');
+ const bytes={available:()=>sample.length,readByteArray:()=>Array.from(sample),setInputStream:()=>{},close:()=>{}};
+ const transfer={init(){},addDataFlavor(){},getTransferData(t,out){out.value={QueryInterface:()=>bytes};}};
+ window.Components={interfaces:{},classes:{"@mozilla.org/widget/transferable;1":{createInstance:()=>transfer},"@mozilla.org/binaryinputstream;1":{createInstance:()=>bytes}}};
+ let reads=0;Services.clipboard={getData:()=>reads++};
+ s.onKey({isTrusted:true,key:'v',ctrlKey:true,target:document.createElement('textarea')});
+ ok(reads===0,'leave editable paste alone');
+ await s.fromClipboard();
+ ok(reads===1,'explicit clipboard read via simulated XPCOM');
+ await draw(s);ok(s.veil&&s.pending&&s.pending.aspect===2,'rasterize PNG and enter placement mode');
+ let page=s.page(1);let box=s.region(page,false,s.layout());const root=s.root.getBoundingClientRect();
+ const x=root.left+box.x+320,y=root.top+box.y+240;
+ const ptr=(el,name,x,y)=>el.dispatchEvent(new PointerEvent(name,{clientX:x,clientY:y,button:0,pointerId:5,bubbles:true}));
+ ptr(s.veil,"pointermove",x,y);
+ ok(!s.veil.firstChild.hidden,'preview at cursor');
+ ptr(s.veil,"pointerdown",x,y);
+ await wait(30);await b.queue;await draw(s);
+ const n=b.data.pins[0];
+ ok(disk.size===2&&n.page===1&&!n.side&&n.aspect===2,'click to place and save image + index');
+ const card=s.cards.get(n.id);
+ ok(card&&card.querySelector('img').src===png,'original raster loads on page');
+ const initial=card.getBoundingClientRect();const baseX=n.x,baseY=n.y;
+ card.setPointerCapture=()=>{}; // synthetic pointers lack OS capture
+ ptr(card,'pointerdown',x,y);ptr(card,'pointermove',x+64,y+40);ptr(card,'pointerup',x+64,y+40);await draw(s);
+ ok(near(n.x-baseX,64/660)&&n.x>baseX&&n.y>baseY&&near(card.getBoundingClientRect().left,initial.left+64),'move on page');
+ const w=n.w;let rect=card.getBoundingClientRect();
+ ptr(card.querySelector('.pp-grip'),'pointerdown',rect.right-2,rect.bottom-2);
+ ptr(card,'pointermove',rect.right-42,rect.bottom-22);ptr(card,'pointerup',rect.right-42,rect.bottom-22);await draw(s);
+ ok(n.w<w&&near(card.clientWidth,card.clientHeight*2),'proportional resize');
+ rect=card.getBoundingClientRect();page.style.setProperty('width','792px','important');page.style.setProperty('height','1080px','important');
+ await draw(s);ok(near(card.getBoundingClientRect().width,rect.width*1.2),'zoom follows page');
+ rect=card.getBoundingClientRect();s.sc.scrollTop=120;await draw(s);
+ ok(near(rect.top-card.getBoundingClientRect().top,120),'PDF scroll tracking');
+ card.querySelectorAll('button')[1].click();await draw(s);
+ ok(n.fold&&card.clientWidth<85,'fold');
+ ptr(card,'pointerdown',x,y);ptr(card,'pointerup',x,y);await draw(s);ok(!n.fold,'unfold');
+ card.querySelector('button').click();ok(s.modal?.isConnected,'preview');s.cancel();
+ s.btn.click();s.menu.querySelectorAll('button')[2].click();await draw(s);
+ ok(s.marginWidth>100&&near(s.f.clientWidth+s.marginWidth,s.host.clientWidth),'virtual margin reserves space');
+ rect=card.getBoundingClientRect();
+ ptr(card,'pointerdown',rect.left+90,rect.top+50);ptr(card,'pointermove',root.right-175,y);ptr(card,'pointerup',root.right-175,y);await draw(s);
+ ok(n.side&&card.getBoundingClientRect().left>=s.f.getBoundingClientRect().right,'drag into margin');
+ s.btn.click();s.menu.querySelectorAll('button')[3].click();await draw(s);
+ ok(s.root.hidden&&s.f.style.width==="100%",'hide and restore reader width');
+ s.btn.click();s.menu.querySelectorAll('button')[3].click();await draw(s);
+ s.sc.scrollTop=380;await draw(s);
+ const after=s.cards.get(n.id);after.setPointerCapture=()=>{};
+ const pane=after.getBoundingClientRect();
+ const y2=s.layout().root.top+s.region(s.page(2),false,s.layout()).y+90;
+ ptr(after,'pointerdown',pane.left+50,pane.top+50);ptr(after,'pointermove',root.right-170,y2);ptr(after,'pointerup',root.right-170,y2);await draw(s);
+ ok(n.page===2&&n.side,'cross-page move updates page number');
+ const backup=JSON.stringify(b.data);await b.queue;
+ await shutdown();ok(!document.getElementById('pp-main')&&s.dead&&!signal,'shutdown cleanup');
+ await startup({id:'test'});const t=attach();await t.b.load;await draw(t);
+ ok(t.b.data.margin&&JSON.stringify(t.b.data)===backup&&t.cards.size===1,'new session restores PNG, margin and coordinates');
+ t.btn.click();[...t.menu.querySelectorAll('button')].at(-1).click();
+ ok(reader.last===1,'navigate to pinned page');
+ const file=new File([sample],'test.png',{type:'image/png'});
+ await t.importFile(file);ok(t.pending.aspect===2,'file picker import path');t.cancel();
+ ok(!t.pending&&!t.veil,'cancel placement');
+ ok(!errs.length,'no unexpected errors');
+ fail=true;await save(t.b);ok(t.b.dirty&&errs.length===1,'storage error keeps unsaved state');
+ fail=false;await save(t.b);ok(!t.b.dirty,'retry succeeds');
+ confirm=false;t.remove(n);ok(disk.size===2,'cancel deletion');
+ confirm=true;t.remove(n);await t.b.queue;ok(disk.size===1&&t.b.data.pins.length===0,'confirmed deletion removes private png');
+ const other=openBook({libraryID:2,key:'A000001'});await other.load;ok(other.dir!==b.dir&&!other.data.pins.length,'library isolation');
+ let failed=false;try{check({...b.data,pins:[{...n,id:'../abc'}]});}catch{failed=true;}
+ ok(failed,'reject malformed index');
+ for(let i=0;i<1000;i++){
+  const box={x:13,y:22,w:50+Math.random()*1800,h:90+Math.random()*2000};
+  const pin={aspect:0.05+Math.random()*12,fold:i%3===0};
+  place(pin,box,Math.random()*2e3-500,Math.random()*2e3-500,Math.random()*2e3);
+  const r=bounds(pin,box);
+  if(r.left<12.99||r.top<21.99||r.left+r.width>13.01+box.w||r.top+r.height>22.01+box.h)throw Error('bounds');
+ }
+ ok(true,'1000 randomized geometry cases');
+ await shutdown();log("DONE");
+}
+window.onload=()=>run().catch(e=>log(e.message));
+</script></body></html>

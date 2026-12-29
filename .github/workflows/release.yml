@@ -1,0 +1,30 @@
+name: Publish PaperPin
+on:
+  push:
+    branches: [main]
+    paths: ['dist/PaperPin-*.xpi']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the package and update manifest
+        run: |
+          node --check src/bootstrap.js
+          python3 build.py
+          git diff --exit-code -- dist updates.json
+          (cd dist && sha256sum --check SHA256SUMS.txt)
+      - name: Publish the verified XPI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('src/manifest.json'))['version'])")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release create "v$version" "dist/PaperPin-$version.xpi" dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "PaperPin $version · Zotero 11 论文贴图" \
+            --notes-file RELEASE.md --prerelease

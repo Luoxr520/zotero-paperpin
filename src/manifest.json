@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "PaperPin · 论文贴图",
+  "version": "1.0.2",
+  "description": "在 PDF 原页或右侧留白粘贴截图，拖动、缩放并在本机保存。",
+  "author": "PaperPin",
+  "icons": {
+    "48": "pin.svg",
+    "96": "pin.svg"
+  },
+  "applications": {
+    "zotero": {
+      "id": "paperpin@local.paperpin",
+      "strict_min_version": "11.0",
+      "strict_max_version": "11.*",
+      "update_url": "https://raw.githubusercontent.com/Luoxr520/zotero-paperpin/main/updates.json"
+    }
+  },
+  "homepage_url": "https://github.com/Luoxr520/zotero-paperpin"
+}
