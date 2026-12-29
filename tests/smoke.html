@@ -129,14 +129,70 @@ async function run(){
  q.fx.click();clickWord(q.menu,"插入公式");
  ok(q.modal.querySelector("textarea")&&!engine,"editor without model");
  const firstEdit=q.modal.querySelector("textarea");
- for(const [title,code] of templates){
-   const math=nativeMath(document,code);
-   if(!math||!asMath(document,new XMLSerializer().serializeToString(math)))throw Error("bad template "+title);
+ let count=0;
+ for(const [title,icon,sections] of [...STRUCTURES,["常用公式","x",RECIPES]]){
+   if(!nativeMath(document,icon))throw Error("bad icon "+title);
+   for(const [heading,...entries] of sections)for(const [label,tex] of entries){
+     const track=[],sketch=nativeMath(document,"◇"+tex+"◇",track);
+     const math=nativeMath(document,tex.replace(/□/g,"x"));
+     if(!sketch||track.length!==2+(tex.match(/□/g)||[]).length||!math||
+       !asMath(document,new XMLSerializer().serializeToString(math)))throw Error("bad template "+title+" "+label);
+     count++;
+   }
  }
- ok(true,"all 21 equation templates serialize and reload");
+ ok(true,"all "+count+" equation templates serialize and reload");
  ok(!asMath(document,'<math xmlns="http://www.w3.org/1998/Math/MathML"><script>test</scr'+'ipt></math>'),"reject non-MathML content");
- firstEdit.value="a+b";firstEdit.select();clickWord(q.modal,"分式");
- ok(firstEdit.value==='\\frac{a+b}{b}'&&q.modal.querySelector("mfrac"),"wrap selected expression");
+ const fields=()=>[...q.modal.querySelectorAll("input.pr-cell:not(.pr-extra)")];
+ const typeIn=(el,val)=>{el.value=val;el.dispatchEvent(new Event("input",{bubbles:true}));};
+ const choose=(group,label)=>{
+   q.modal.querySelector('[data-group="'+group+'"]').click();
+   q.modal.querySelector('button.pr-tile[title="'+label+'"]').click();
+ };
+ const tabNext=(field,back=false)=>field.dispatchEvent(new KeyboardEvent("keydown",{key:"Tab",shiftKey:back,bubbles:true,cancelable:true}));
+ let activated=0;
+ for(const btn of q.modal.querySelectorAll(".pr-group")){
+   btn.click();
+   const titles=[...q.modal.querySelectorAll(".pr-menu .pr-tile")].map(t=>t.title);
+   btn.click();
+   for(const name of titles){
+     btn.click();q.modal.querySelector('.pr-menu .pr-tile[title="'+name+'"]').click();
+     fields().forEach((el,i)=>{if(!el.value)typeIn(el,String(i+1));});
+     if(!q.modal.querySelector(".pp-render math")||!firstEdit.value||/[□◇]/.test(firstEdit.value))throw Error("unusable template "+name);
+     clickWord(q.modal,"清空");
+     activated++;
+   }
+ }
+ ok(activated===count,"open every gallery, insert and complete every template");
+ q.modal.querySelector('button[title="展开全部符号"]').click();
+ q.modal.querySelector('button.pr-tile[title="π"]').click();
+ ok(firstEdit.value==="\\pi","symbol picker converts pi to TeX");
+ clickWord(q.modal,"清空");
+ clickWord(q.modal,"LaTeX");
+ q.modal.querySelector('button.pr-symbol[title="±"]').click();
+ ok(firstEdit.value.trim()==="\\pm","LaTeX symbol is a command");
+ clickWord(q.modal,"清空");clickWord(q.modal,"可视化");
+ choose("分式","上下分式");choose("根式","平方根");
+ ok(fields().length===2&&q.modal.querySelector(".pr-grid mfrac msqrt"),"nested visual structure");
+ typeIn(fields()[0],"x");tabNext(fields()[0]);
+ ok(document.activeElement===fields()[1],"Tab skips optional positions");
+ typeIn(fields()[1],"y");tabNext(fields()[1],true);
+ ok(document.activeElement===fields()[0]&&firstEdit.value==="\\frac{\\sqrt{x}}{y}","nested source and Shift Tab");
+ clickWord(q.modal,"清空");clickWord(q.modal,"↶");
+ ok(fields().length===2&&fields()[0].value==="x","undo structure");
+ clickWord(q.modal,"↷");ok(firstEdit.value==="","redo clear");
+ choose("矩阵","二阶矩阵");
+ fields().forEach((el,i)=>typeIn(el,String(i+1)));
+ ok(q.modal.querySelectorAll(".pp-render mtd").length===4,"matrix fields render");
+ clickWord(q.modal,"清空");choose("分式","偏导数");
+ ok(firstEdit.value==="\\frac{\\partial y}{\\partial x}","partial derivative preset");
+ clickWord(q.modal,"清空");
+ const blank=q.modal.querySelector("input.pr-cell");
+ typeIn(blank,"a+b");blank.select();choose("分式","上下分式");
+ ok(fields()[0].value==="a+b"&&document.activeElement===fields()[1],"wrap selected expression");
+ typeIn(fields()[1],"b");
+ ok(firstEdit.value==='\\frac{a+b}{b}'&&q.modal.querySelector(".pp-render mfrac"),"fill denominator");
+ clickWord(q.modal,"LaTeX");ok(!firstEdit.hidden,"LaTeX view");
+ clickWord(q.modal,"可视化");ok(firstEdit.hidden&&fields().length===2,"restore fields");
  clickWord(q.modal,"复制 LaTeX");ok(copied===firstEdit.value,"copy source");
  clickWord(q.modal,"独立 $$…$$");ok(copied==='$$\n'+firstEdit.value+'\n$$',"copy display math");
  clickWord(q.modal,"复制 MathML");ok(copied.includes('mfrac'),"copy MathML");
@@ -149,6 +205,7 @@ async function run(){
  ok(disk.size===1&&JSON.parse(disk.get(q.b.index)).pins[0].mathml,"no PNG for native equations");
  const newCard=q.cards.get(eq.id);
  newCard.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+ ok(fields().length===2&&fields()[1].value==="b","visual layout after double click");
  const edit2=q.modal.querySelector("textarea");
  edit2.value="E=mc^2";edit2.dispatchEvent(new Event("input",{bubbles:true}));
  clickWord(q.modal,"保存修改");await draw(q);

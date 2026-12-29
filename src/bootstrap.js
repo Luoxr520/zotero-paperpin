@@ -220,12 +220,94 @@ const CSS_TEXT=`#pp-main,.pp-surface,.pp-ui{font:13px/1.5 system-ui,"Microsoft Y
 .pp-sheet .pp-btn.pp-hot{font-weight:600}
 .pp-snippet{max-height:95px}
 
+
+.pp-ui .pp-sheet.pr-editor{
+ --pr-bg:#f6f8fb;--pr-sel:#e3efff;--pr-blue:#165ba9;--pr-muted:#566778;--pr-stroke:#d6dfe9;--pr-text:#17273a;
+ --pp-accent:var(--pr-blue);--pp-rule:var(--pr-stroke);--pp-ink:var(--pr-text);--pp-soft:var(--pr-sel);
+ width:min(1140px,100%);max-height:96%;padding:0;gap:0;overflow:auto;border-radius:12px;color:var(--pr-text);
+ box-shadow:0 14px 55px #06152d38;font:14px/1.45 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif
+}
+.pr-editor [hidden]{display:none!important}
+.pr-editor>.pp-row:first-child{padding:10px 18px;border-bottom:1px solid var(--pr-stroke)}
+.pr-editor>.pp-row:first-child strong{font-size:16px;padding-right:6px}
+.pr-editor .pp-row .pp-chip{color:var(--pr-blue);background:var(--pr-sel);font-size:11px}
+.pr-editor .pp-row .pp-btn{font:13px/1.4 system-ui,sans-serif;padding:7px 13px;background:var(--pp-paper);color:var(--pr-text);border:1px solid var(--pr-stroke)}
+.pr-editor .pp-row .pp-btn:hover{background:var(--pr-sel);color:var(--pr-blue)}
+.pr-editor .pp-row .pp-hot{background:#155fad;color:#fff;border-color:#155fad;font-weight:600}
+.pr-editor .pp-row .pp-hot:hover{background:#124f93;color:white}
+.pr-editor .pp-row .pp-hot:disabled{opacity:.48;cursor:default}
+.pr-editor button:focus-visible,.pr-editor .pp-latex:focus-visible{outline:2px solid var(--pr-blue);outline-offset:-2px}
+.pr-bar,.pr-controls,.pr-groups,.pr-symbols,.pr-arrows,.pr-line,.pr-switch,.pr-history,.pr-editor .pr-group,.pr-thumb,.pr-editor .pr-tile,.pr-stage{display:flex;align-items:center}
+.pr-editor .pr-bar{border-bottom:1px solid var(--pr-stroke);padding:8px 10px;background:var(--pp-paper);gap:7px}
+.pr-bar .pr-controls{border-right:1px solid var(--pr-stroke);padding-right:7px}
+.pr-editor button.pr-group{position:relative;flex-direction:column;flex:1 0 53px;white-space:nowrap;justify-content:center;border-radius:6px;height:86px;padding:2px 5px 12px;background:transparent;color:var(--pr-text)}
+.pr-editor .pr-group::after{content:"";position:absolute;bottom:7px;width:5px;height:5px;transform:rotate(45deg);border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor}
+.pr-editor .pr-group:hover,.pr-editor .pr-group[aria-expanded=true],.pr-editor button.pr-nav:hover,.pr-editor button.pr-button:not(:disabled):hover,.pr-editor button.pr-symbol:hover{background:var(--pr-sel);color:var(--pr-blue)}
+.pr-editor .pr-group[aria-expanded=true]{box-shadow:inset 0 0 0 1px #90b7e2}
+.pr-editor .pr-pi,.pr-editor .pr-thumb{height:48px;justify-content:center;line-height:1;font:italic 33px "Cambria Math",serif;display:flex;align-items:center}
+.pr-thumb math,.pr-tile math,.pr-grid math{display:block math;font-family:"Cambria Math","STIX Two Math",math;math-style:normal;line-height:normal;font-size:23px;width:max-content;margin:0;pointer-events:none;color:inherit;max-width:none}
+.pr-thumb math:has(mfrac),.pr-thumb math:has(mtable){font-size:16px}
+.pr-thumb math:has(munderover),.pr-thumb math:has(msubsup),.pr-thumb math:has(mover){font-size:17px}
+.pr-editor .pr-label{font:12px/20px "Microsoft YaHei UI",system-ui}
+.pr-groups{flex:1 1 auto;gap:1px;min-width:0;overflow-x:auto;scrollbar-width:thin;align-items:stretch}
+.pr-symbols{gap:3px;padding-right:9px;border-right:1px solid var(--pr-stroke);height:80px;flex-shrink:0}
+.pr-table{display:grid;grid-template-columns:repeat(8,29px);grid-auto-rows:30px;gap:3px;align-content:center;min-height:66px}
+.pr-editor button.pr-symbol,.pr-editor button.pr-nav{width:100%;height:100%;border:1px solid var(--pr-stroke);border-radius:3px;background:var(--pp-paper);font:18px/1 "Cambria Math",serif;color:var(--pr-text);padding:0}
+.pr-arrows{flex-direction:column;height:64px;width:20px;gap:1px}
+.pr-editor button.pr-nav{font:14px/1 system-ui}
+.pr-line{gap:12px;padding:9px 18px;background:var(--pr-bg);border-bottom:1px solid var(--pr-stroke)}
+.pr-history{margin-left:auto;gap:3px}
+.pr-switch{border:1px solid var(--pr-stroke);border-radius:6px;padding:2px;background:var(--pp-paper)}
+.pr-editor button.pr-button{background:transparent;border-radius:4px;padding:5px 10px;min-height:26px;font:12px/1.3 system-ui;color:var(--pr-muted)}
+.pr-editor .pr-switch button[aria-pressed=true]{background:var(--pr-sel);color:var(--pr-blue);font-weight:600}
+.pr-help,.pr-editor .pp-status{font-size:12px;color:var(--pr-muted)}
+.pr-editor .pr-history button:nth-child(-n+2){font:21px/1 system-ui;padding:2px 7px}
+.pr-editor .pr-history button:disabled{opacity:.32;cursor:default}
+.pr-editor .pr-menu{position:fixed;z-index:6000;padding:8px 12px 13px;width:min(365px,95vw);border-radius:8px;border:1px solid var(--pr-stroke);background:var(--pp-paper);overflow:auto;box-shadow:0 8px 24px #172d492b}
+.pr-menu .pr-heading{font-weight:600;font-size:13px;padding:3px 1px 8px}
+.pr-cards{display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pr-cards+.pr-heading{margin-top:10px;padding-top:9px;border-top:1px solid var(--pr-stroke)}
+.pr-editor button.pr-tile{width:100%;height:75px;border:1px solid var(--pr-stroke);border-radius:4px;background:var(--pp-paper);padding:2px;color:var(--pr-text);justify-content:center;overflow:hidden}
+.pr-tile math{font-size:20px}
+.pr-tile .pr-dotted{border:1px dashed var(--pr-muted);background:var(--pr-bg);border-radius:1px}
+.pr-tile:hover .pr-dotted{border-color:var(--pr-blue);background:var(--pp-paper)}
+.pr-editor button.pr-tile:hover{background:var(--pr-sel);border-color:var(--pr-blue);color:var(--pr-blue)}
+.pr-editor .pr-all .pr-cards{grid-template-columns:repeat(8,minmax(0,1fr))}
+.pr-editor .pr-all .pr-tile{height:33px}
+.pr-all .pr-tile math{font-size:17px}
+.pr-recipes .pr-cards{grid-template-columns:1fr}
+.pr-recipes button.pr-tile{height:89px;flex-direction:column;gap:4px}
+.pr-recipes .pr-tile span{font-size:11px;color:var(--pr-muted)}
+.pr-recipes .pr-tile math{font-size:19px}
+.pr-stage{min-height:122px;max-height:255px;padding:20px 24px;overflow:auto;position:relative;align-items:safe center;justify-content:safe center;background:var(--pp-paper);direction:ltr}
+.pr-surface{position:relative;flex:none;width:max-content;height:max-content;line-height:normal}
+.pr-grid math{font-size:30px;min-height:22px}
+.pr-editor input.pr-cell{appearance:none;display:block;position:absolute;z-index:3;box-sizing:border-box;min-height:0;min-width:0;margin:0;padding:0 2px;outline:none;border:1px solid transparent;background:var(--pr-bg);color:var(--pr-text);font:italic 26px/1.2 "Cambria Math","Times New Roman",serif;text-align:center;user-select:text;border-radius:4px;box-shadow:none;caret-color:var(--pr-blue)}
+.pr-editor input.pr-cell:placeholder-shown,.pr-editor input.pr-cell.pr-blank{border:1.5px dashed #758da9}
+.pr-editor input.pr-cell.pr-quiet{background:transparent;border-color:transparent}
+.pr-editor input.pr-cell:hover{border-color:#659ace}
+.pr-editor input.pr-cell:focus{background:var(--pr-sel);border:1.5px solid var(--pr-blue);outline:none}
+.pr-editor input.pr-cell::placeholder{font:14px/1.2 system-ui;color:var(--pr-muted)}
+.pr-ruler{position:fixed;top:-300px;left:0;visibility:hidden;white-space:pre;font:italic 28px "Cambria Math","Times New Roman",serif;pointer-events:none}
+.pr-editor .pp-render{margin:0 18px;padding:18px 55px;min-height:72px;max-height:145px;position:relative;border-radius:7px;background:var(--pr-bg);color:var(--pr-text)}
+.pr-editor .pp-render::before{content:"预览";position:absolute;left:13px;top:10px;font:12px system-ui;color:var(--pr-muted)}
+.pr-editor .pp-render:empty:before{content:"预览";color:var(--pr-muted)}
+.pr-editor .pp-render:empty:after{content:"填写公式后显示排版效果";color:var(--pr-muted);font:13px system-ui}
+.pr-editor textarea.pp-latex{margin:16px 18px;width:calc(100% - 36px);padding:10px 14px;font-size:16px}
+.pr-editor .pp-status{padding:9px 18px 14px}
+.pr-editor .pp-snippet{width:calc(100% - 36px);margin:10px 18px 0}
+.pr-editor .pr-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid var(--pr-stroke);background:var(--pr-bg)}
+.pr-bottom .pp-row:last-child{margin-left:auto;flex-direction:row-reverse}
+@media (max-width:1060px){.pr-editor .pr-bar{flex-wrap:wrap;gap:5px}.pr-bar .pr-controls{order:2}.pr-controls .pr-group{height:38px!important;flex-direction:row!important;padding:4px 9px 4px 3px!important;gap:4px}.pr-controls .pr-group::after{display:none}.pr-controls .pr-pi{font-size:21px}.pr-bar .pr-symbols{order:3;height:auto;flex:1;min-width:0;border:0;overflow-x:auto;padding:0}.pr-bar .pr-groups{flex-basis:100%}.pr-table{display:flex;min-height:0;height:30px}.pr-table button.pr-symbol{flex:0 0 29px}.pr-arrows{flex-direction:row;height:30px;width:80px;flex-shrink:0}}
+@media (max-width:680px){.pr-editor .pr-help{display:none}.pr-editor .pr-groups{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.pr-editor button.pr-group{height:63px;padding-bottom:6px;min-width:0}.pr-editor .pr-group::after{display:none}.pr-editor .pr-thumb{height:38px}.pr-editor .pr-label{font-size:11px}.pr-line,.pr-editor .pr-bottom{padding:8px}.pr-editor .pp-row .pp-btn{padding:6px 7px;font-size:12px}.pr-editor .pr-table{display:grid;grid-template-columns:repeat(8,24px);gap:1px;height:55px;grid-auto-rows:26px}.pr-editor .pr-arrows{flex-direction:column;height:56px;width:18px}.pr-editor .pr-stage{padding:15px 8px;min-height:104px}}
+@media(prefers-color-scheme:dark){.pp-ui .pp-sheet.pr-editor{--pr-bg:#222c39;--pr-sel:#1a426b;--pr-blue:#98ccff;--pr-muted:#afc4d6;--pr-stroke:#455664;--pr-text:#e5efff;--pp-paper:#17212a}}
+
 @media print{.pp-ui,.pp-surface,.pp-tools,#pp-main{display:none!important}}`;
 
 
 const ENGINE_PREF="extensions.paperpin.formulaDirectory";
 const OCR_LIMIT=12000000;
-const FX_RELEASE="https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.1.0";
+const FX_RELEASE="https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.2.0";
 function enginePath(){
   return Services.prefs.getStringPref(ENGINE_PREF,"");
 }
@@ -320,9 +402,9 @@ const SYMBOLS=Object.freeze(Object.fromEntries(
   ("alpha:α beta:β gamma:γ delta:δ epsilon:ϵ varepsilon:ε zeta:ζ eta:η theta:θ vartheta:ϑ iota:ι kappa:κ lambda:λ mu:μ nu:ν xi:ξ pi:π rho:ρ sigma:σ tau:τ upsilon:υ phi:ϕ varphi:φ chi:χ psi:ψ omega:ω "+
   "Gamma:Γ Delta:Δ Theta:Θ Lambda:Λ Xi:Ξ Pi:Π Sigma:Σ Phi:Φ Psi:Ψ Omega:Ω partial:∂ nabla:∇ infty:∞ sum:∑ prod:∏ int:∫ iint:∬ iiint:∭ oint:∮ pm:± mp:∓ cdot:⋅ times:× div:÷ "+
   "le:≤ leq:≤ ge:≥ geq:≥ ne:≠ neq:≠ approx:≈ equiv:≡ sim:∼ propto:∝ in:∈ notin:∉ subset:⊂ subseteq:⊆ cap:∩ cup:∪ emptyset:∅ forall:∀ exists:∃ to:→ rightarrow:→ leftarrow:← Rightarrow:⇒ Leftrightarrow:⇔ mapsto:↦ "+
-  "cdots:⋯ ldots:… dots:… vdots:⋮ ddots:⋱ angle:∠ perpendicular:⊥ perp:⊥ parallel:∥ vert:| Vert:‖ langle:⟨ rangle:⟩ lbrace:{ rbrace:} ast:∗ star:⋆ circ:∘ otimes:⊗ oplus:⊕").split(" ").map(s=>s.split(":"))
+  "cdots:⋯ ldots:… dots:… vdots:⋮ ddots:⋱ angle:∠ perp:⊥ perpendicular:⊥ parallel:∥ vert:| Vert:‖ langle:⟨ rangle:⟩ lbrace:{ rbrace:} bigcap:⋂ bigcup:⋃ diagup:╱ ll:≪ gg:≫ land:∧ lor:∨ ni:∋ Downarrow:⇓ Uparrow:⇑ updownarrow:↕ cong:≅ leftrightarrow:↔ uparrow:↑ downarrow:↓ odot:⊙ supset:⊃ supseteq:⊇ neg:¬ triangle:△ therefore:∴ because:∵ ast:∗ star:⋆ circ:∘ otimes:⊗ oplus:⊕").split(" ").map(s=>s.split(":"))
 ));
-function nativeMath(d,src){
+function nativeMath(d,src,fields=null){
   if(!src||src.length>4096)return null;
   let s=src.replace(/\\(?:left|right|displaystyle|limits|nolimits)\b/g,"").trim();
   const tok=s.match(/\\(?:begin|end)\{[a-zA-Z]+\}|\\[a-zA-Z]+|\\.|[0-9]+(?:\.[0-9]+)?|[^\s]/gu)||[];
@@ -340,7 +422,7 @@ function nativeMath(d,src){
         if(t==="_"){if(lo)throw Error("duplicate");lo=atom(level+1);}
         else{if(hi)throw Error("duplicate");hi=atom(level+1);}
       }
-      const big=/^(∑|∏|lim|max|min)$/.test(base.textContent);
+      const big=/^(∑|∏|⋂|⋃|lim|max|min)$/.test(base.textContent);
       if(lo&&hi)base=node(big?"munderover":"msubsup",base,lo,hi);
       else if(lo)base=node(big?"munder":"msub",base,lo);
       else if(hi)base=node(big?"mover":"msup",base,hi);
@@ -351,6 +433,9 @@ function nativeMath(d,src){
   function atom(level){
     if(level>48||i>=tok.length)throw Error("depth");
     const t=tok[i++];
+    if(fields&&(t==="□"||t==="◇")){
+      const slot=node("mspace");fields.push(slot);return slot;
+    }
     const next=()=>atom(level+1);
     if(t==="{"){const group=seq(["}"],level);need("}");return group;}
     if(["}","^","_","&","$","\\\\"].includes(t))throw Error("syntax");
@@ -359,7 +444,19 @@ function nativeMath(d,src){
     if(Object.prototype.hasOwnProperty.call(SYMBOLS,cmd)){
       const v=SYMBOLS[cmd];return node(/\p{L}/u.test(v)?"mi":"mo",v);
     }
-    if(/^([dt]?frac)$/.test(cmd))return node("mfrac",next(),next());
+    if(/^([dt]?frac)$/.test(cmd)){
+      const f=node("mfrac",next(),next());
+      if(cmd==="tfrac"){const st=node("mstyle",f);st.setAttribute("displaystyle","false");return st;}
+      return f;
+    }
+    if(cmd==="binom"){
+      const f=node("mfrac",next(),next());f.setAttribute("linethickness","0");
+      return node("mrow",node("mo","("),f,node("mo",")"));
+    }
+    if(cmd==="overset"||cmd==="underset"){
+      const annotation=next();return node(cmd==="overset"?"mover":"munder",next(),annotation);
+    }
+    if(cmd==="underline")return node("munder",next(),node("mo","_"));
     if(cmd==="sqrt"){
       if(tok[i]!=="[")return node("msqrt",next());
       i++;const root=seq(["]"],level);need("]");return node("mroot",next(),root);
@@ -376,7 +473,7 @@ function nativeMath(d,src){
       for(const a of [inner,...inner.querySelectorAll("mi")])a.setAttribute("mathvariant",variant);
       return inner;
     }
-    if(/^begin\{(matrix|bmatrix|pmatrix|vmatrix)\}$/.test(cmd)){
+    if(/^begin\{(matrix|bmatrix|pmatrix|vmatrix|cases)\}$/.test(cmd)){
       const end=t.replace("begin","end"),table=node("mtable");
       while(i<tok.length&&tok[i]!==end){
         const row=node("mtr");
@@ -388,6 +485,7 @@ function nativeMath(d,src){
         if(tok[i]===end)break;need("\\\\");
       }
       need(end);
+      if(cmd==="begin{cases}")return node("mrow",node("mo","{"),table);
       const pair={b:"[]",p:"()",v:"||"}[cmd[6]];
       return pair?node("mrow",node("mo",pair[0]),table,node("mo",pair[1])):table;
     }
@@ -397,17 +495,429 @@ function nativeMath(d,src){
   try{
     const math=node("math",seq([],0));
     math.setAttribute("display","block");
-    return math.textContent.trim()?math:null;
+    return math.textContent.trim()||fields?.length?math:null;
   }catch(_){return null;}
 }
-const templates=[
-  ["分式","\\frac{a}{b}","a"],["根号","\\sqrt{x}","x"],["上标","{x}^{2}","x"],["下标","{x}_{i}","x"],
-  ["积分","\\int_{a}^{b} f(x)\\,dx","a"],["求和","\\sum_{i=1}^{n} x_i","n"],
-  ["极限","\\lim_{x\\to 0}\\frac{\\sin x}{x}","0"],["矩阵","\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}","a & b"],
-  ["向量","\\vec{v}","v"],["偏导","\\frac{\\partial f}{\\partial x}","f}"],
-  ["α","\\alpha "],["β","\\beta "],["π","\\pi "],["θ","\\theta "],["λ","\\lambda "],["∞","\\infty "],
-  ["±","\\pm "],["×","\\times "],["≤","\\leq "],["≥","\\geq "],["→","\\to "]
+
+// □ marks a required value. ◇ provides an insertion point beside a structure.
+const STRUCTURES=[
+  ["分式","\\frac{x}{y}",[
+    ["分式",["上下分式","\\frac{□}{□}"],["斜式分数","{}^{□}\\!\\!\\diagup\\!\\!{}_{□}"],["线性分式","{□}/{□}"],["小型分式","\\tfrac{□}{□}"]],
+    ["常用分式",["导数","\\frac{dy}{dx}"],["差商","\\frac{\\Delta y}{\\Delta x}"],["偏导数","\\frac{\\partial y}{\\partial x}"],["偏微分算子","\\frac{\\partial}{\\partial x}"],["圆周率的一半","\\frac{\\pi}{2}"],["二阶导数","\\frac{d^2 y}{dx^2}"]]
+  ]],
+  ["上下标","e^x",[
+    ["上下标",["上标","{□}^{□}"],["下标","{□}_{□}"],["右侧上下标","{□}_{□}^{□}"],["左侧上下标","{}_{□}^{□}{□}"]],
+    ["常用上下标",["平方","{□}^{2}"],["指数","e^{□}"],["带下标的平方","x_{□}^{2}"],["逆矩阵","{□}^{-1}"]]
+  ]],
+  ["根式","\\sqrt[n]{x}",[
+    ["根式",["平方根","\\sqrt{□}"],["任意次根","\\sqrt[□]{□}"],["立方根","\\sqrt[3]{□}"],["四次根","\\sqrt[4]{□}"]],
+    ["常用根式",["两点距离","\\sqrt{x^2+y^2}"],["均方根","\\sqrt{\\frac{□}{□}}"],["判别式的根","\\sqrt{b^2-4ac}"]]
+  ]],
+  ["积分","\\int_{a}^{b}",[
+    ["积分",["不定积分","\\int {□}\\,d{□}"],["定积分","\\int_{□}^{□}{□}\\,d{□}"],["二重积分","\\iint {□}\\,dx\\,dy"],["三重积分","\\iiint {□}\\,dV"]],
+    ["环路与区域",["闭合曲线","\\oint {□}\\,d{□}"],["带区域积分","\\iint_{□}{□}\\,dS"],["从零到无穷","\\int_0^{\\infty}{□}\\,dx"],["微元","\\frac{d}{dx}{□}"]]
+  ]],
+  ["大型运算符","\\sum_{i=1}^{n}",[
+    ["求和与连乘",["求和","\\sum {□}"],["带上下限求和","\\sum_{□}^{□}{□}"],["连乘","\\prod {□}"],["带上下限连乘","\\prod_{□}^{□}{□}"]],
+    ["常用运算",["数列求和","\\sum_{i=1}^{n} x_i"],["数列连乘","\\prod_{i=1}^{n} x_i"],["交集","\\bigcap_{i=1}^{n} A_i"],["并集","\\bigcup_{i=1}^{n} A_i"]]
+  ]],
+  ["括号","(x)",[
+    ["成对括号",["圆括号","(□)"],["方括号","[□]"],["花括号","\\{□\\}"],["尖括号","\\langle □\\rangle"]],
+    ["常用括号",["绝对值","|□|"],["范数","\\Vert □\\Vert"],["二项式系数","\\binom{□}{□}"],["分段函数","\\begin{cases}□ & □ \\\\ □ & □\\end{cases}"]]
+  ]],
+  ["函数","\\sin θ",[
+    ["三角函数",["正弦","\\sin(□)"],["余弦","\\cos(□)"],["正切","\\tan(□)"],["余切","\\cot(□)"]],
+    ["反三角函数",["反正弦","\\arcsin(□)"],["反余弦","\\arccos(□)"],["反正切","\\arctan(□)"]],
+    ["双曲函数",["双曲正弦","\\sinh(□)"],["双曲余弦","\\cosh(□)"],["双曲正切","\\tanh(□)"]]
+  ]],
+  ["标注符号","\\ddot a",[
+    ["重音与向量",["点","\\dot{□}"],["双点","\\ddot{□}"],["帽子","\\hat{□}"],["波浪号","\\tilde{□}"],["向量","\\vec{□}"],["上划线","\\overline{□}"],["下划线","\\underline{□}"],["平均值","\\bar{□}"]],
+    ["上下方标注",["上方文字","\\overset{□}{□}"],["下方文字","\\underset{□}{□}"]]
+  ]],
+  ["极限和对数","\\lim_{n\\to\\infty}",[
+    ["极限",["极限","\\lim_{□}{□}"],["趋于","\\lim_{x\\to □}{□}"],["趋于无穷","\\lim_{n\\to\\infty}{□}"],["趋于零","\\lim_{x\\to 0}{□}"]],
+    ["对数与最值",["对数","\\log_{□}(□)"],["自然对数","\\ln(□)"],["最大值","\\max_{□}{□}"],["最小值","\\min_{□}{□}"]]
+  ]],
+  ["运算符","\\overset{\\Delta}{=}",[
+    ["带标注的运算符",["定义为","\\overset{\\Delta}{=}"],["上方等号","\\overset{□}{=}"],["上方箭头","\\overset{□}{\\rightarrow}"],["下方箭头","\\underset{□}{\\rightarrow}"]],
+    ["常用关系",["恒等","\\equiv "],["近似","\\approx "],["推出","\\Rightarrow "],["等价","\\Leftrightarrow "],["正负","\\pm "],["乘号","\\times "],["点积","\\cdot "],["张量积","\\otimes "]]
+  ]],
+  ["矩阵","\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}",[
+    ["空白矩阵",["行向量","\\begin{bmatrix}□ & □\\end{bmatrix}"],["列向量","\\begin{bmatrix}□ \\\\ □\\end{bmatrix}"],["二阶矩阵","\\begin{bmatrix}□ & □ \\\\ □ & □\\end{bmatrix}"],["三阶矩阵","\\begin{bmatrix}□&□&□\\\\□&□&□\\\\□&□&□\\end{bmatrix}"]],
+    ["括号与行列式",["无括号矩阵","\\begin{matrix}□&□\\\\□&□\\end{matrix}"],["圆括号矩阵","\\begin{pmatrix}□&□\\\\□&□\\end{pmatrix}"],["行列式","\\begin{vmatrix}□&□\\\\□&□\\end{vmatrix}"],["单位矩阵","\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}"]]
+  ]]
 ];
+const RECIPES=[
+  ["代数",["二项式展开","(1+x)^n=1+\\frac{nx}{1!}+\\frac{n(n-1)x^2}{2!}+\\cdots"],["一元二次方程求根","x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}"],["勾股定理","a^2+b^2=c^2"]],
+  ["微积分与概率",["牛顿-莱布尼茨公式","\\int_a^b f(x)\\,dx=F(b)-F(a)"],["重要极限","\\lim_{x\\to 0}\\frac{\\sin x}{x}=1"],["贝叶斯公式","P(A|B)=\\frac{P(B|A)P(A)}{P(B)}"]]
+];
+const SYMBOL_SETS=[
+  ["常用","±∞=≠∼×÷!∝<≪>≫≤≥∓≈≡∀∂∇∈∉∅∩∪∑∏∫→←⇒⇔πθΔ°·%∃∧∨⊥∥"],
+  ["希腊字母","αβγδεϵζηθϑικλμνξοπρστυφϕχψωΓΔΘΛΞΠΣΥΦΨΩ"],
+  ["运算与关系","±∓×÷⋅∗∘⊗⊕⊙√∞∑∏∫∬∭∮∇∂≤≥≠≡∼≈≅∝≪≫⊂⊃⊆⊇∈∉∋∅∩∪∧∨¬∀∃"],
+  ["箭头和几何","←→↔↑↓↕⇐⇒⇔↦↗↘↙↖⟶⟵∠∟⊥∥△∴∵°′″…⋯⋮⋱ℝℕℤℚℂ"]
+];
+
+const RIBBON_MARKS=/[□◇]/g;
+const MAPPED=new Map();
+for(const [k,v] of Object.entries(SYMBOLS))if(!MAPPED.has(v))MAPPED.set(v,k);
+const safeDisplay=t=>t.replace(/\\([a-zA-Z]+) ?/g,(m,k)=>Object.hasOwn(SYMBOLS,k)?SYMBOLS[k]:m);
+const typesetValue=t=>t.replace(/(?<!\\)%|[^\x00-\x7F]/gu,c=>{
+  if(c.endsWith("%"))return c.slice(0,-1)+"\\%";
+  if(MAPPED.has(c))return "\\"+MAPPED.get(c)+" ";
+  return ({"ℕ":"\\mathbb{N}","ℝ":"\\mathbb{R}","ℂ":"\\mathbb{C}","ℚ":"\\mathbb{Q}","ℤ":"\\mathbb{Z}","·":"\\cdot "})[c]||c;
+});
+function planSource(model,empty=""){
+  let i=0;
+  return model.mask.replace(RIBBON_MARKS,(k,pos)=>{
+    const v=typesetValue(model.values[i++]||"");
+    if(!v)return k==="□"?empty:"";
+    return model.mask[pos+1]==="}"?v.replace(/(\\[a-zA-Z]+) $/,"$1"):v;
+  }).trim();
+}
+function completePlan(model){
+  let i=0;
+  return Array.from(model.mask.match(RIBBON_MARKS)||[]).every(k=>model.values[i++].trim()!==""||k==="◇");
+}
+function modelFromSource(src){
+  // Reconstruct common groups for formulas from older versions or plain text.
+  if(src&&!/[□◇]/.test(src)){
+    const values=[];
+    const mask=src.replace(/\\(?:begin|end)\{[a-z]+\}|\{([^{}&]{1,80})\}/g,(m,v)=>{
+      if(!v)return m;
+      const display=safeDisplay(v);
+      if(display.includes("\\")||typesetValue(display).trimEnd()!==v.trimEnd())return m;
+      values.push(display);return "{□}";
+    });
+    if(values.length&&values.length<48)return {mask:"◇"+mask+"◇",values:["",...values,""]};
+  }
+  return {mask:"◇",values:[src]};
+}
+function ribbonEditor(d,box,edit,notify,notifyRaw,info){
+  const win=d.defaultView, el=(tag,cls,label)=>element(d,tag,cls,label);
+  const btn=(label,title,fn,cls="pr-button")=>button(d,label,title,fn,cls);
+  const bar=el("div","pr-bar"), control=el("div","pr-controls"),syms=el("div","pr-symbols");
+  const groups=el("div","pr-groups"),menu=el("div","pr-menu");
+  const stage=el("div","pr-stage"), surface=el("div","pr-surface"), grid=el("div","pr-grid");
+  const strip=el("div","pr-line"), views=el("div","pr-switch"), actions=el("div","pr-history");
+  const help=el("span","pr-help","Tab 切换空框，Shift + Tab 返回");
+  const header=box.firstElementChild;
+  
+  let mode="visual",model={mask:"◇",values:[""]},index=0,inputs=[],previous="",symbolPage=0;
+  let picker=null,frame=0,anchors=[];
+  const undo=[],redo=[];
+  box.classList.add("pr-editor");
+  menu.hidden=true;
+  bar.setAttribute("role","group");bar.setAttribute("aria-label","公式工具");
+  stage.setAttribute("role","group");stage.setAttribute("aria-label","编辑公式");
+  bar.append(control,syms,groups);stage.append(surface);surface.append(grid);
+  box.append(menu);
+  function snapshot(){
+    return {mask:model.mask,values:model.values.slice(),index,mode,source:edit.value};
+  }
+  function push(){
+    undo.push(snapshot());if(undo.length>70)undo.shift();redo.length=0;syncButtons();
+  }
+  function restore(from,to){
+    if(!from.length)return;
+    to.push(snapshot());const old=from.pop();
+    model={mask:old.mask,values:old.values};index=old.index;edit.value=old.source;
+    mode=old.mode;switchDisplay();syncButtons();
+    if(mode==="visual"){render();commit();focus(index);}
+    else{edit.focus();notifyRaw();}
+  }
+  const undoBtn=btn("↶","撤销",()=>restore(undo,redo)),redoBtn=btn("↷","恢复",()=>restore(redo,undo));
+  const visual=btn("可视化","可视化编辑",()=>switchTo("visual")),latex=btn("LaTeX","编辑 LaTeX 源码",()=>switchTo("latex"));
+  function syncButtons(){undoBtn.disabled=!undo.length;redoBtn.disabled=!redo.length;}
+  function switchDisplay(){
+    visual.setAttribute("aria-pressed",String(mode==="visual"));latex.setAttribute("aria-pressed",String(mode==="latex"));
+    stage.hidden=mode!=="visual";edit.hidden=mode==="visual";
+    help.textContent=mode==="visual"?"Tab 切换空框，Shift + Tab 返回":"可选中源码，再点结构模板包裹选区";
+  }
+  function switchTo(next){
+    hideMenu();
+    if(mode===next)return;
+    if(next==="latex"){
+      if(!completePlan(model)){info("请填完虚线框再切换，或用撤销移除模板。");focus(firstBlank());return;}
+      previous=edit.value;mode=next;switchDisplay();edit.focus();edit.setSelectionRange(edit.value.length,edit.value.length);
+    }else{
+      if(edit.value!==previous||planSource(model)!==edit.value.trim())model=modelFromSource(edit.value);
+      index=0;mode=next;switchDisplay();
+      if(!render()){model={mask:"◇",values:[edit.value]};render();}
+      focus(firstBlank());
+    }
+  }
+  function firstBlank(){
+    const k=(model.mask.match(RIBBON_MARKS)||[]).findIndex((mark,i)=>mark==="□"&&!model.values[i].trim());
+    return k>=0?k:Math.max(0,model.values.length-1);
+  }
+  function commit(){
+    edit.value=planSource(model);
+    if(!completePlan(model)){
+      notify(false);info("在虚线框内填写内容，按 Tab 到下一处。");return;
+    }
+    notify(true);
+  }
+  function focus(k,all=false){
+    const field=inputs[k];if(!field)return;
+    index=k;field.focus({preventScroll:true});
+    if(all)field.select();else field.setSelectionRange(field.value.length,field.value.length);
+    const outer=stage.getBoundingClientRect(),r=field.getBoundingClientRect();
+    if(r.right>outer.right-9)stage.scrollLeft+=r.right-outer.right+15;
+    if(r.left<outer.left+9)stage.scrollLeft-=outer.left-r.left+15;
+    if(r.bottom>outer.bottom-9)stage.scrollTop+=r.bottom-outer.bottom+15;
+    if(r.top<outer.top+9)stage.scrollTop-=outer.top-r.top+15;
+  }
+  function resize(){
+    if(mode!=="visual"||!box.isConnected)return;
+    const root=surface.getBoundingClientRect();
+    for(let i=0;i<anchors.length;i++){
+      const mark=anchors[i],field=inputs[i];if(!field||!mark)continue;
+      const r=mark.getBoundingClientRect();
+      const size=parseFloat(win.getComputedStyle(mark).fontSize)||27;
+      field.style.fontSize=clamp(size*.90,15,29)+"px";
+      styleBox(field,{left:r.left-root.left+1,top:r.top-root.top+1,width:Math.max(9,r.width-2),height:Math.max(18,r.height-2)});
+    }
+  }
+  function layout(){
+    if(frame)win.cancelAnimationFrame(frame);
+    resize();frame=win.requestAnimationFrame(()=>{frame=0;resize();});
+  }
+  const ruler=el("span","pr-ruler");box.append(ruler);
+  function fit(i){
+    const field=inputs[i],mark=anchors[i];
+    if(!field||!mark)return;
+    const empty=!field.value;
+    const optional=field.classList.contains("pr-extra")&&model.mask!=="◇";
+    const quiet=empty&&optional&&d.activeElement!==field;
+    const em=parseFloat(win.getComputedStyle(mark).fontSize)||26;
+    ruler.textContent=field.value||"";
+    field.classList.toggle("pr-blank",empty);
+    const w=empty&&model.mask==="◇"?Math.min(350,Math.max(164,box.clientWidth-90)):quiet?14:Math.max(optional?30:36,ruler.offsetWidth*clamp(em*.90,15,29)/28+22);
+    mark.setAttribute("width",Math.ceil(w)+"px");
+    mark.setAttribute("height",Math.round(Math.max(20,em*.97))+"px");
+    mark.setAttribute("depth",Math.round(Math.max(10,em*.43))+"px");
+    field.classList.toggle("pr-quiet",quiet);
+  }
+  function tab(e,i){
+    if(e.key!=="Tab"&&e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+    const field=inputs[i],isTab=e.key==="Tab";
+    if(!isTab&&(e.ctrlKey||e.metaKey||e.shiftKey||field.selectionStart!==field.selectionEnd||
+      (e.key==="ArrowRight"?field.selectionEnd!==field.value.length:field.selectionStart!==0)))return;
+    const step=isTab?(e.shiftKey?-1:1):e.key==="ArrowLeft"?-1:1;
+    let target=i+step;
+    if(isTab)while(target>0&&target<inputs.length-1&&inputs[target].classList.contains("pr-extra")&&!inputs[target].value)target+=step;
+    if(target<0||target>=inputs.length)return;
+    stop(e);focus(target,isTab);
+    if(!isTab&&step===1)inputs[target].setSelectionRange(0,0);
+  }
+  function render(){
+    const track=[],math=nativeMath(d,model.mask,track);
+    if(!math||track.length!==model.values.length)return false;
+    const kinds=model.mask.match(RIBBON_MARKS)||[];
+    for(const input of inputs)input.remove();
+    inputs=[];anchors=track;
+    grid.replaceChildren(math);
+    surface.classList.toggle("pr-single",model.mask==="◇");
+    for(let i=0;i<model.values.length;i++){
+      const field=el("input","pr-cell"+(kinds[i]==="◇"?" pr-extra":""));
+      field.type="text";field.spellcheck=false;field.autocomplete="off";
+      field.setAttribute("aria-label",model.mask==="◇"?"输入公式":"公式输入框 "+(i+1));
+      field.value=model.values[i];field.maxLength=4096;
+      field.addEventListener("keydown",e=>tab(e,i));
+      field.addEventListener("focus",()=>{index=i;fit(i);layout();});
+      field.addEventListener("blur",()=>{if(inputs[i]===field){fit(i);layout();}});
+      field.addEventListener("input",e=>{
+        if(e.isComposing)return;
+        const old=model.values[i],v=field.value;
+        if(v===old)return;
+        if(edit.value.length+typesetValue(v).length-typesetValue(old).length>4096){field.value=old;info("公式太长，请分成多条。");return;}
+        push();model.values[i]=v;fit(i);layout();commit();
+      });
+      field.addEventListener("compositionend",()=>field.dispatchEvent(new win.Event("input")));
+      inputs.push(field);surface.append(field);fit(i);
+    }
+    if(model.mask==="◇"){
+      inputs[0].placeholder="在这里键入公式，或选择上方结构";
+
+    }
+    layout();return true;
+  }
+
+  function insert(tex,structure=false){
+    hideMenu();
+    const target=mode==="visual"?inputs[index]:edit;
+    if(!target)return;
+    const a=target.selectionStart??target.value.length,b=target.selectionEnd??a;
+    const left=target.value.slice(0,a),selected=target.value.slice(a,b),right=target.value.slice(b);
+    if(edit.value.length+tex.length+8>4096){info("公式太长，请分成多条。");return;}
+    if(tex==="√"&&!structure){tex="\\sqrt{□}";structure=true;}
+    if(mode==="latex"){
+      if(!structure)tex=typesetValue(tex);
+      push();
+      let n=0;
+      const piece=tex.replace(/□/g,()=>{n++;return n===1&&selected?selected:String.fromCharCode(96+n);});
+      target.setRangeText(piece,a,b,"end");edit.focus();
+      const start=tex.indexOf("□");
+      if(start>=0&&!selected)edit.setSelectionRange(a+start,a+start+1);
+      notifyRaw();return;
+    }
+    if(!structure){
+      push();
+      const val=tex;
+      target.setRangeText(val,a,b,"end");model.values[index]=target.value;target.focus();
+      fit(index);layout();commit();return;
+    }
+    const all=Array.from(model.mask.matchAll(/[□◇]/g));
+    const split=all[index].index;
+    let part=tex,values=(part.match(/□/g)||[]).map(()=>"");
+    if(!values.length){
+      const derived=modelFromSource(tex);
+      if(derived.mask!=="◇"){
+        part=derived.mask.slice(1,-1);values=derived.values.slice(1,-1);
+      }
+    }
+    if(model.values.length+values.length+1>88){info("这个结构过于复杂，请切换到 LaTeX 模式。");return;}
+    if(selected&&values.length&&tex.includes("□"))values[0]=selected;
+    const next={
+      mask:model.mask.slice(0,split)+"◇"+part+"◇"+model.mask.slice(split+1),
+      values:[...model.values.slice(0,index),left,...values,right,...model.values.slice(index+1)]
+    };
+    if(planSource(next).length>4096){info("公式太长，请分成多条。");return;}
+    if(!nativeMath(d,next.mask,[])){info("无法嵌入此结构，请换一个位置。");return;}
+    push();const k=index;
+    model=next;render();commit();
+    const open=values.findIndex(v=>!v);
+    focus(k+1+(open<0?values.length:open));
+  }
+  function hideMenu(){
+    if(picker)picker.setAttribute("aria-expanded","false");
+    picker=null;menu.hidden=true;
+  }
+  function positionMenu(){
+    if(!picker||menu.hidden)return;
+    const r=picker.getBoundingClientRect(),edge=win.innerWidth-10;
+    const below=win.innerHeight-r.bottom-16,above=r.top-14;
+    const down=below>=220||below>=above;
+    menu.style.maxHeight=Math.max(112,down?below:above)+"px";
+    const width=menu.offsetWidth,h=menu.offsetHeight;
+    const top=down?r.bottom+5:r.top-h-5;
+    // Open away from the active expression when there is room beside it.
+    const left=r.left+r.width/2<win.innerWidth/2?r.right-width:r.left;
+    menu.style.left=clamp(left,8,edge-width)+"px";
+    menu.style.top=clamp(top,8,win.innerHeight-h-8)+"px";
+  }
+  function show(anchor,sections,format){
+    if(picker===anchor){hideMenu();return;}
+    hideMenu();picker=anchor;anchor.setAttribute("aria-expanded","true");
+    menu.className="pr-menu "+format;
+    menu.replaceChildren();
+    for(const [heading,...entries] of sections){
+      const title=el("div","pr-heading",heading),set=el("div","pr-cards");
+      menu.append(title,set);
+      for(const [label,code] of entries){
+        const cell=btn("",label,()=>insert(code,format!=="pr-all"),"pr-tile");
+        cell.dataset.tex=code;
+        const slots=[],visualMath=nativeMath(d,code,slots);
+        if(visualMath){
+          for(const slot of slots){
+            slot.classList.add("pr-dotted");
+            slot.setAttribute("width",".68em");
+            slot.setAttribute("height",".61em");
+            slot.setAttribute("depth",".14em");
+          }
+          cell.append(visualMath);
+        }else cell.textContent=code;
+        if(format==="pr-recipes")cell.append(el("span","",label));
+        set.append(cell);
+      }
+    }
+    menu.hidden=false;menu.scrollTop=0;
+    for(const m of menu.querySelectorAll("math")){
+      const r=m.getBoundingClientRect(),parent=m.parentElement;
+      const ratio=Math.min(1,(parent.clientWidth-9)/Math.max(1,r.width),(parent.clientHeight-9)/Math.max(1,r.height));
+      if(ratio<1)m.style.fontSize=(parseFloat(win.getComputedStyle(m).fontSize)*ratio)+"px";
+    }
+    positionMenu();
+  }
+  stage.addEventListener("click",e=>{
+    if(e.target!==stage||!inputs.length)return;
+    const b=surface.getBoundingClientRect();
+    focus(e.clientX<b.left+b.width/2?0:inputs.length-1);
+  });
+  const recipe=btn("","常用公式",()=>show(recipe,RECIPES,"pr-recipes"),"pr-group");
+  recipe.append(el("span","pr-pi","π"),el("span","pr-label","常用公式"));
+  recipe.setAttribute("aria-expanded","false");control.append(recipe);
+  const symtable=el("div","pr-table"), arrows=el("div","pr-arrows");
+  const sets=SYMBOL_SETS.map(([name,glyphs])=>[name,...Array.from(glyphs,c=>[c,c])]);
+  const deck=[];
+  for(const [name,...pairs] of sets)for(let j=0;j<pairs.length;j+=16)deck.push([name,pairs.slice(j,j+16)]);
+  function page(delta){
+    symbolPage=(symbolPage+delta+deck.length)%deck.length;
+    symtable.replaceChildren();const [title,pairs]=deck[symbolPage];
+    for(const [glyph] of pairs)symtable.append(btn(glyph,glyph,()=>insert(glyph),"pr-symbol"));
+    arrows.title=title+"  "+(symbolPage+1)+" / "+deck.length;
+  }
+  const all=btn("⌄","展开全部符号",()=>show(all,sets,"pr-all"),"pr-nav");
+  arrows.append(btn("⌃","上一组符号",()=>page(-1),"pr-nav"),btn("⌄","下一组符号",()=>page(1),"pr-nav"),all);
+  all.textContent="⋯";syms.append(symtable,arrows);page(0);
+  for(const [title,formula,sections] of STRUCTURES){
+    const group=btn("",title,()=>show(group,sections,"pr-structures"),"pr-group");
+    const thumb=el("span","pr-thumb");
+    thumb.append(nativeMath(d,formula)||el("span","",formula));
+    group.append(thumb,el("span","pr-label",title));group.setAttribute("aria-expanded","false");
+    group.dataset.group=title;groups.append(group);
+  }
+  const clear=btn("清空","清空当前公式，支持撤销",()=>{
+    hideMenu();push();model={mask:"◇",values:[""]};index=0;edit.value="";
+    if(mode==="visual"){render();commit();focus(0);}else{notifyRaw();edit.focus();}
+  });
+  views.append(visual,latex);actions.append(undoBtn,redoBtn,clear);
+  strip.append(views,help,actions);
+  bar.addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault();});
+  menu.addEventListener("mousedown",e=>e.preventDefault());
+  box.parentElement.addEventListener("pointerdown",e=>{
+    if(!menu.hidden&&!menu.contains(e.target)&&!bar.contains(e.target))hideMenu();
+  },true);
+  box.parentElement.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&!menu.hidden){stop(e);hideMenu();return;}
+    if((e.ctrlKey||e.metaKey)&&!e.altKey){
+      const k=e.key.toLowerCase();
+      if(k==="z"||k==="y"){
+        stop(e);hideMenu();
+        if(k==="y"||e.shiftKey)restore(redo,undo);else restore(undo,redo);
+      }
+    }
+    if(e.key==="ArrowDown"&&picker&&e.target===picker){stop(e);menu.querySelector("button")?.focus();}
+  },true);
+  groups.addEventListener("scroll",hideMenu);
+  box.addEventListener("scroll",hideMenu);
+  const observer=new win.ResizeObserver(()=>{resize();positionMenu();});
+  observer.observe(surface);observer.observe(box);
+  edit.addEventListener("beforeinput",()=>{if(mode==="latex")push();});
+  edit.addEventListener("input",()=>{if(mode==="visual"){mode="latex";switchDisplay();}notifyRaw();});
+  function open(src,stored,sourceView=false){
+    model=modelFromSource(src);
+    if(stored&&typeof stored.mask==="string"&&stored.mask.length<8192&&Array.isArray(stored.values)&&
+      stored.values.length<=88&&stored.values.every(v=>typeof v==="string"&&v.length<=4096)&&
+      (stored.mask.match(RIBBON_MARKS)||[]).length===stored.values.length&&planSource(stored)===src){
+      model={mask:stored.mask,values:stored.values.slice()};
+    }
+    previous=src;index=0;edit.value=src;
+    mode=(sourceView||(!stored&&model.mask==="◇"&&src.includes("\\")))?"latex":"visual";
+    switchDisplay();syncButtons();
+    if(mode==="visual"){
+      if(!render()){model={mask:"◇",values:[src]};render();}
+      focus(firstBlank());
+    }else{edit.focus();edit.setSelectionRange(src.length,src.length);}
+  }
+  return {bar,strip,stage,open,
+    snapshot:()=>mode==="visual"&&completePlan(model)&&planSource(model)===edit.value.trim()?{mask:model.mask,values:model.values.slice()}:null,
+    ready:()=>mode==="latex"||completePlan(model),
+    close:()=>{observer.disconnect();if(frame)win.cancelAnimationFrame(frame);}
+  };
+}
+
 function fitMath(target,math){
   let inner=target.querySelector(".pp-typeset");
   if(!inner){
@@ -600,15 +1110,16 @@ class Session {
     const edit=element(d,"textarea","pp-latex");
     edit.placeholder=manual?"点击上方模板，或输入 LaTeX，如 E=mc^2":"识别后可直接修改 LaTeX";
     edit.setAttribute("aria-label","LaTeX 源码");edit.spellcheck=false;edit.maxLength=4096;
-    const tools=element(d,"div","pp-row"),copies=element(d,"div","pp-row"),palette=element(d,"div","pp-palette");
+    const tools=element(d,"div","pp-row"),copies=element(d,"div","pp-row");
     const info=t=>{status.textContent=t;};
     let latest="",mathml="",measured=2;
     const raw=()=>edit.value.trim();
     const copy=(name,get,hot=false)=>button(d,name,name,()=>{
+      if(!ribbon.ready()){info("请填完虚线框后再复制。");return;}
       const value=get();
       if(!raw()||!value){info("请等待识别或预览完成，再复制。");return;}
       try{clipText(value);info("已复制 · "+name.replace(/^复制\s*/,""));}
-      catch(_){edit.focus();edit.select();info("剪贴板不可用，已选中 LaTeX，请按 Ctrl + C");}
+      catch(_){box.querySelector(".pr-switch button:last-child").click();edit.focus();edit.select();info("已选中 LaTeX，请按 Ctrl + C");}
     },hot?"pp-btn pp-hot":"pp-btn");
     const paint=math=>{
       if(!math){info("暂时无法排版，请检查括号和命令。仍可复制 LaTeX。");return;}
@@ -616,7 +1127,7 @@ class Session {
       latest=raw();mathml=new XMLSerializer().serializeToString(math);
       const r=math.getBoundingClientRect();
       measured=clamp((r.width+8)/Math.max(1,r.height+6),.18,35);
-      info(manual?"可选中文字再点分式或根号。插入后，双击公式继续编辑。":"请对照原图检查上下标和符号。可在下方直接修改。");
+      info(manual?"插入后可拖动、缩放或双击编辑。":"请对照原图检查上下标和符号。可在下方直接修改。");
     };
     const run=async(ocr)=>{
       this.stopOCR();
@@ -632,7 +1143,7 @@ class Session {
       try{
         const result=await runFormula(enginePath(),ocr?{png:png.split(",")[1]}:{latex:raw()},job);
         if(job.done||!box.isConnected)return;
-        if(ocr)edit.value=result.latex;
+        if(ocr)ribbon.open(result.latex,null,true);
         paint(asMath(d,result.mathml)||nativeMath(d,raw()));
       }catch(e){
         if(job.done||!box.isConnected)return;
@@ -646,26 +1157,14 @@ class Session {
       if(quick){paint(quick);return;}
       info("等待编辑完成…");this.mathTimer=setTimeout(()=>run(false),420);
     };
-    edit.addEventListener("input",changed);
-    for(const [label,template,key] of templates){
-      const b=button(d,label,template,()=>{
-        const a=edit.selectionStart,z=edit.selectionEnd,chosen=edit.value.slice(a,z);
-        let val=template;
-        const replace=chosen&&["分式","根号","上标","下标","向量"].includes(label);
-        const pos=key?template.indexOf(key,template.indexOf("{")+1):0;
-        if(replace)val=template.slice(0,pos)+chosen+template.slice(pos+key.length);
-        if(edit.value.length+val.length-(z-a)>4096)return;
-        edit.setRangeText(val,a,z,"end");edit.focus();
-        if(key&&!replace&&pos>=0)edit.setSelectionRange(a+pos,a+pos+1);
-        changed();
-      });
-      b.addEventListener("mousedown",e=>e.preventDefault());palette.append(b);
-    }
+    const ribbon=this.ribbon=ribbonEditor(d,box,edit,ok=>{
+      if(ok)changed();else{this.stopOCR();mathml="";latest="";rendered.replaceChildren();}
+    },changed,info);
     copies.append(copy("复制 LaTeX",raw),copy("行内 $…$",()=>"$"+raw()+"$"),
       copy("独立 $$…$$",()=>"$$\n"+raw()+"\n$$"),copy("复制 MathML",()=>latest===raw()?mathml:""));
     const put=button(d,manual&&pin?"保存修改":"插入到页面","插入可编辑公式",async()=>{
-      if(!raw()||latest!==raw()||!mathml){info("请先完成有效的公式预览");return;}
-      const data={latex:raw(),mathml,aspect:measured};
+      if(!ribbon.ready()||!raw()||latest!==raw()||!mathml){info("请先完成有效的公式预览");return;}
+      const data={latex:raw(),mathml,aspect:measured,layout:ribbon.snapshot()};
       if(manual&&pin){
         if(!this.b.data.pins.includes(pin))return;
         const h=pin.w/pin.aspect;
@@ -684,7 +1183,7 @@ class Session {
         button(d,"重新识别","重新识别原始截图",()=>run(true)),
         button(d,"组件设置","组件设置",()=>this.setupFormula(()=>this.formulaResult(png,pin,origin))));
       if(pin||origin)tools.append(button(d,pin?"保存到贴图":"保留截图与源码","保存截图和 LaTeX 到本机",async()=>{
-        if(!raw()){info("请先识别或输入 LaTeX");return;}
+        if(!ribbon.ready()||!raw()){info("请先识别或输入 LaTeX");return;}
         const latex=raw();
         if(pin){
           if(!this.b.data.pins.includes(pin))return;
@@ -698,10 +1197,12 @@ class Session {
         }
       }));
     }
+    box.append(ribbon.bar,ribbon.strip);
     if(png)box.append(picture);
-    box.append(palette,edit,rendered,status,copies,tools);
-    edit.value=source;
-    if(manual){edit.focus();if(!pin?.mathml||!asMath(d,pin.mathml))run(false);else paint(asMath(d,pin.mathml));}
+    const footer=element(d,"div","pr-bottom");footer.append(copies,tools);
+    box.append(ribbon.stage,edit,rendered,status,footer);
+    ribbon.open(source,pin?.layout,!manual);
+    if(manual){if(!pin?.mathml||!asMath(d,pin.mathml))run(false);else paint(asMath(d,pin.mathml));}
     else run(!source);
   }
   formulaResult(png,pin=null,origin=null){
@@ -730,7 +1231,7 @@ class Session {
   }
   close(){
     if(this.dead)return;
-    this.dead=true;this.stopOCR();
+    this.dead=true;this.ribbon?.close();this.ribbon=null;this.stopOCR();
     clearInterval(this.poll);clearTimeout(this.timer);
     try{if(this.frame)this.win.cancelAnimationFrame(this.frame);this.unbind();}catch(_){}
     for(const fn of this.off.splice(0)){try{fn();}catch(_){}}
@@ -788,6 +1289,7 @@ class Session {
   }
   onKey(e) {
     if(!e.isTrusted||editable(e.target))return;
+    if(this.ribbon&&this.modal?.contains(e.target))return;
     if(e.key==="Escape"&&(this.modal||this.pending||!this.menu.hidden||this.drag)){
       stop(e);
       if(this.drag){this.drag=null;this.schedule();}
@@ -824,7 +1326,7 @@ class Session {
     catch(e){err(e);this.say("无法读取图片");}
   }
   cancel(){
-    this.stopOCR();
+    this.ribbon?.close();this.ribbon=null;this.stopOCR();
     this.modal?.remove();this.modal=null;
     this.veil?.remove();this.veil=null;this.pending=null;
     this.menu.hidden=this.toast.hidden=true;
@@ -867,7 +1369,7 @@ class Session {
     try{
       n.id=newID();
       await mkdir(b);
-      if(payload.mathml)Object.assign(n,{mathml:payload.mathml,latex:payload.latex});
+      if(payload.mathml)Object.assign(n,{mathml:payload.mathml,latex:payload.latex,layout:payload.layout});
       else await IOUtils.write(imagePath(b,n.id),decode(payload.png.split(",")[1]),{noOverwrite:true});
       b.data.pins.push(n);
       await save(b);

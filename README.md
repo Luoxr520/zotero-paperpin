@@ -1,8 +1,8 @@
 # PaperPin · Zotero 论文贴图与公式
 
-一边读 PDF，一边在空白处写下推导。可手动插入可编辑公式、粘贴截图，或把印刷公式识别成 LaTeX。原始 PDF 保持不变。
+用鼠标选结构，在虚线框中填入数字和字母。可把推导放在 PDF 空白处或右侧留白，也能粘贴截图、离线识别印刷公式。原始 PDF 保持不变。
 
-**[下载插件 1.1.0](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.1.0/PaperPin-1.1.0.xpi)** · [可选的 Windows x64 识别组件](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.1.0/PaperPin-OCR-Windows-x64-1.1.0.zip) · [发布页](https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.1.0) · [校验值](dist/SHA256SUMS.txt) · [English](#english)
+**[下载插件 1.2.0](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.2.0/PaperPin-1.2.0.xpi)** · [可选的 Windows x64 识别组件](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.2.0/PaperPin-OCR-Windows-x64-1.2.0.zip) · [发布页](https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.2.0) · [校验值](dist/SHA256SUMS.txt) · [English](#english)
 
 > **Zotero 11 桌面端 · 公开测试版**  
 > 已通过静态校验、模拟阅读器测试和独立 Windows OCR 测试。尚未在实际 Zotero 进程中验证安装、跨进程通信和重启恢复。请先用非重要文档试用。旧版用户升级前请备份 paperpin-v1。
@@ -11,17 +11,40 @@
 
 下载 XPI，无需解压。在 Zotero 选择 **工具 → 插件 → 齿轮 → 从文件安装插件**。打开内置 PDF 阅读器，在工具栏找到 **贴图** 和 **公式**。如果按钮未出现，请关闭并重新打开 PDF。沿用原插件 ID 和数据目录。
 
-## 2　手动插入公式
+## 2　用图形工具栏插入公式
 
-不需要 OCR 组件。点击 **公式 → 插入公式**，选择分式、根号、上下标、求和、积分、极限、向量、偏导或矩阵模板。可选中已有表达式，再点根号或分式。也可直接输入不带美元符号的 LaTeX，例如
+![PaperPin 的分式菜单、嵌套根号和排版预览，画面来自模拟阅读器](docs/formula-ribbon.png)
+
+*上图为模拟阅读器中的操作示例。手动编辑完全离线，无需下载识别组件。*
+
+### 试写一个分子里带根号的分式
+
+1. 在 PDF 工具栏点 **公式 → 插入公式 → 分式 → 上下分式**。
+2. 光标在分子时，点 **根式 → 平方根**，在根号里输入 `a+b`。按 **Tab** 进分母，输入 `c`。下方会预览排版效果。
+3. 点 **插入到页面**，在论文空白处单击。双栏论文空间不足时，先选 **贴图 → 打开右侧留白**。
+4. 拖动公式调整位置，拖右下角等比缩放。双击公式即可继续编辑。
+
+### 编辑技巧
+
+| 需要做什么 | 怎样操作 |
+| --- | --- |
+| 选择结构 | 展开分式、上下标、根式、积分、大型运算符、括号、函数、标注符号、极限和对数、运算符或矩阵，按缩略图选择 |
+| 直接用现成公式 | 点 **常用公式** 选二项式展开、求根公式等。**分式** 下方还有导数、偏导数、π/2 等 |
+| 插入符号 | 点符号表里的字符，用上下按钮翻页，或点 **⋯** 展开希腊字母、运算符和箭头等 |
+| 把已有内容放进根号 | 在一个输入框里选中文字，再选 **根式 → 平方根** |
+| 切换输入框 | **Tab** 向后，**Shift + Tab** 向前。也可以直接点框，在末尾按右方向键继续写 |
+| 撤销和恢复 | 使用 **Ctrl + Z** 和 **Ctrl + Y**，或点编辑栏的箭头 |
+| 精修源码 | 填完必填框后切换到 **LaTeX**，可直接修改预设中的固定部分。识别结果默认打开源码模式 |
+
+图形工具栏提供 103 个结构模板和常用公式。输入框可以嵌套，固定符号或复杂源码不一定能全部还原为分格。这里的图形编辑基于 MathML 与 LaTeX 子集，未实现 Word 的手写输入、完整 UnicodeMath 解析或 DOCX 导出。安装识别组件后还可调用本地扩展排版。LaTeX 模式可直接粘贴不带美元符号的源码，例如
 
 ```tex
 \int_{0}^{1} x^2\,dx=\frac{1}{3}
 ```
 
-检查排版预览后点 **插入到页面**，在空白处单击。拖动公式移动，拖动右下角等比缩放，双击继续编辑。双栏论文可以先点 **贴图 → 打开右侧留白**。内置编辑器支持常用 LaTeX 子集，安装识别组件后还可调用本地扩展排版。
-
 ## 3　框选识别公式（可选）
+
+已安装 1.1.0 识别组件的用户可以继续使用，无需重新下载模型。
 
 1. 下载 Windows x64 识别组件，解压到可写的固定位置，在 PaperPin-OCR 目录双击 **Install.cmd**。首次联网安装，看到 **Ready** 后复制显示的路径。
 2. 在 **公式 → 本地组件设置** 粘贴路径并确认。仅连接你信任的目录。详见[组件说明](ocr/README.md)。
@@ -55,9 +78,9 @@
 
 ## English
 
-[Download the XPI](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.1.0/PaperPin-1.1.0.xpi) for Zotero 11 desktop. Open **Tools → Plugins → gear → Install Plugin From File**. The UI is in Chinese. Select **公式 → 插入公式** to insert a formula without a model. Use a template or type LaTeX, click **插入到页面**, then click a blank area. Double-click to edit. **贴图 → 打开右侧留白** opens a virtual margin. Ctrl+V pastes an image.
+[Download the XPI](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.2.0/PaperPin-1.2.0.xpi) for Zotero 11 desktop. Open **Tools → Plugins → gear → Install Plugin From File**. The UI is in Chinese. Select **公式 → 插入公式** to insert a formula without a model. Choose a gallery such as **分式** (fractions) and click a thumbnail. Fill the boxes, press Tab or Shift+Tab to move, and insert a nested structure or symbol at the cursor. Switch to LaTeX for direct source editing. Click **插入到页面**, then click a blank area. Double-click to edit. **贴图 → 打开右侧留白** opens a virtual margin. Ctrl+V pastes an image.
 
-For optional offline OCR on Windows x64, [download the helper](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.1.0/PaperPin-OCR-Windows-x64-1.1.0.zip). Extract to a permanent location and run Install.cmd once with internet access. Connect the trusted path shown after Ready under **公式 → 本地组件设置**. Select **公式 → 框选识别 PDF 公式** and drag around a single printed equation. Verify the output. Screenshots are processed locally. The helper is a separate download.
+For optional offline OCR on Windows x64, [download the helper](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.2.0/PaperPin-OCR-Windows-x64-1.2.0.zip). Extract to a permanent location and run Install.cmd once with internet access. Connect the trusted path shown after Ready under **公式 → 本地组件设置**. Select **公式 → 框选识别 PDF 公式** and drag around a single printed equation. Verify the output. Screenshots are processed locally. The helper is a separate download.
 
 Local overlays in the Zotero data directory under `paperpin-v1` are excluded from sync, printing and PDF export. This is a preview release. Live Zotero integration is unverified.
 
