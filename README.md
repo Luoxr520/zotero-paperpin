@@ -2,7 +2,7 @@
 
 在 Zotero 11 里读论文时，把公式推导、示意图或截图放在对应的段落旁。双栏排版没有空位时，打开右侧留白。滚动文档时，图片跟着页面移动，原始 PDF 保持不变。
 
-**[下载 PaperPin 1.0.2 安装包](https://github.com/Luoxr520/zotero-paperpin/raw/refs/heads/main/dist/PaperPin-1.0.2.xpi)** · [SHA-256](dist/SHA256SUMS.txt) · [反馈问题](https://github.com/Luoxr520/zotero-paperpin/issues) · [English](#english)
+**[下载 PaperPin 1.0.2 安装包](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.0.2/PaperPin-1.0.2.xpi)** · [发布页](https://github.com/Luoxr520/zotero-paperpin/releases/tag/v1.0.2) · [备用下载](https://github.com/Luoxr520/zotero-paperpin/raw/refs/heads/main/dist/PaperPin-1.0.2.xpi) · [SHA-256](dist/SHA256SUMS.txt) · [反馈问题](https://github.com/Luoxr520/zotero-paperpin/issues) · [English](#english)
 
 > **公开测试版 · Zotero 11 桌面端**  
 > 已做安装清单静态校验和模拟阅读器测试。尚未完成真实 Zotero 中的安装、系统剪贴板和重启恢复验证。请先用一张非重要截图试用，保留图片原件。
@@ -39,7 +39,7 @@
 
 ## English
 
-PaperPin is a **public test build for Zotero 11 desktop**. [Download the XPI](https://github.com/Luoxr520/zotero-paperpin/raw/refs/heads/main/dist/PaperPin-1.0.2.xpi), then choose **Tools → Plugins → gear → Install Plugin From File**. The interface is currently in Chinese.
+PaperPin is a **public test build for Zotero 11 desktop**. [Download the XPI](https://github.com/Luoxr520/zotero-paperpin/releases/download/v1.0.2/PaperPin-1.0.2.xpi), then choose **Tools → Plugins → gear → Install Plugin From File**. The interface is currently in Chinese.
 
 Open a PDF, click in the document, press **Ctrl+V** and click to place a screenshot. Use **贴图 → 打开右侧留白** for a virtual right margin. Drag to move, drag the bottom-right corner to resize, and double-click to zoom. Use **贴图 → 从文件添加图片** if clipboard access fails.
 

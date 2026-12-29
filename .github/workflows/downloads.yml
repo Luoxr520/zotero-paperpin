@@ -1,0 +1,48 @@
+name: Check public downloads
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/downloads.yml']
+  workflow_run:
+    workflows: ['Publish PaperPin']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  download:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Compare anonymous downloads with the update manifest
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, time, urllib.request
+          from urllib.error import URLError
+
+          def fetch(url):
+              for attempt in range(4):
+                  try:
+                      with urllib.request.urlopen(url, timeout=15) as result:
+                          return result.read()
+                  except URLError:
+                      if attempt == 3:
+                          raise
+                      time.sleep(5)
+
+          repo = "Luoxr520/zotero-paperpin"
+          raw = f"https://raw.githubusercontent.com/{repo}/main"
+          feed = json.loads(fetch(f"{raw}/updates.json"))
+          entry = feed["addons"]["paperpin@local.paperpin"]["updates"][0]
+          version = entry["version"]
+          filename = f"PaperPin-{version}.xpi"
+          release = f"https://github.com/{repo}/releases/download/v{version}"
+          assert entry["update_link"] == f"{raw}/dist/{filename}"
+          for url in [entry["update_link"], f"{release}/{filename}"]:
+              data = fetch(url)
+              sha = hashlib.sha256(data).hexdigest()
+              assert entry["update_hash"] == f"sha256:{sha}"
+              print("Verified", url, len(data), sha)
+          assert fetch(f"{release}/SHA256SUMS.txt").decode().strip() == f"{sha}  {filename}"
+          PY
