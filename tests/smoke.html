@@ -32,6 +32,47 @@ function attach(){
  return sessions.get(document);
 }
 async function draw(s){await wait(40);s.paint();await wait(5);}
+async function sceneTests(){
+ const sample=new Image();sample.src=testPNG();await sample.decode();
+ const c=document.createElement("canvas");c.width=sample.width;c.height=sample.height;
+ const ctx=c.getContext("2d",{willReadFrequently:true});
+ ctx.drawImage(sample,0,0);
+ const data=ctx.getImageData(0,0,c.width,c.height).data;
+ const frames={};let seed=921;
+ for(const variant of ["gradient","shadow","grid","yellow","dark","paper","photo","transparent"]){
+   const frame=ctx.createImageData(c.width,c.height),out=frame.data;
+   for(let i=0;i<c.width*c.height;i++){
+     const x=i%c.width,y=Math.floor(i/c.width),k=i*4,v=data[k]/255;
+     const noise=((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5);
+     let bg=[246,245,239],fg=[14,14,20];
+     if(variant==="gradient")bg=[241-x*.36,224-x*.18,180+x*.2];
+     if(variant==="shadow")bg=bg.map(n=>n-114*Math.exp(-Math.pow((x+y*.6-162)/42,2)));
+     if(variant==="grid"&&(x%21===5||y%17===2))bg=[160,186,219];
+     if(variant==="yellow"&&y>19&&y<70&&x>60&&x<157)bg=[253,220,45];
+     if(variant==="dark"){bg=[15+x*.23,20+y*.5,65+x*.20];fg=[235,237,249];}
+     if(variant==="paper")bg=bg.map(n=>n-15+noise*34-23*Math.sin(x*.065+y*.05));
+     if(variant==="photo")bg=[170+26*Math.sin(x*.07)+25*Math.cos(y*.13)+22*noise,190+23*Math.sin(y*.16)+36*noise,145+x*.09+42*noise];
+     if(variant==="transparent"){out[k]=out[k+1]=out[k+2]=255;out[k+3]=255-data[k];continue;}
+     for(let j=0;j<3;j++)out[k+j]=Math.round(bg[j]*v+fg[j]*(1-v));out[k+3]=255;
+   }
+   ctx.putImageData(frame,0,0);
+   const original=c.toDataURL();
+   frames[variant+"_raw"]=original;
+   for(const [method,force] of [["auto",false],["clean",true]]){
+     try{frames[variant+"_"+method]=await analyzePNG(document,original,72,force);}catch(e){log(variant+" "+e.message);}
+   }
+ }
+ return frames;
+}
+async function inkMask(png){
+ const img=new Image();img.src=png;await img.decode();
+ const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+ const ctx=c.getContext("2d");ctx.drawImage(img,0,0);
+ const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+ const mask=new Set();
+ for(let k=0;k<pixels.length;k+=4)if(pixels[k]<167)mask.add(k/4%c.width+2048*Math.floor(k/4/c.width));
+ return mask;
+}
 async function run(){
  await startup({id:"test"});const s=attach();await s.b.load;await draw(s);
  ok(s.sc&&s.btn.isConnected&&s.host.clientWidth>500,"Zotero 11 styles, toolbar hook and PDF iframe");
@@ -75,30 +116,56 @@ async function run(){
  await draw(s);ok(near(card.getBoundingClientRect().width,rect.width*1.2),'zoom follows page');
  rect=card.getBoundingClientRect();s.sc.scrollTop=120;await draw(s);
  ok(near(rect.top-card.getBoundingClientRect().top,120),'PDF scroll tracking');
- card.querySelectorAll('button')[2].click();await draw(s);
+ card.querySelector('button[title="折叠贴图"]').click();await draw(s);
  ok(n.fold&&card.clientWidth<85,'fold');
  ptr(card,'pointerdown',x,y);ptr(card,'pointerup',x,y);await draw(s);ok(!n.fold,'unfold');
  card.querySelectorAll('button')[1].click();ok(s.modal?.isConnected,'preview');s.cancel();
- s.btn.click();s.menu.querySelectorAll('button')[2].click();await draw(s);
+ s.btn.click();[...s.menu.querySelectorAll('button')].find(b=>b.textContent==='打开右侧留白').click();await draw(s);
  ok(s.marginWidth>100&&near(s.f.clientWidth+s.marginWidth,s.host.clientWidth),'virtual margin reserves space');
  rect=card.getBoundingClientRect();
  ptr(card,'pointerdown',rect.left+90,rect.top+50);ptr(card,'pointermove',root.right-175,y);ptr(card,'pointerup',root.right-175,y);await draw(s);
  ok(n.side&&card.getBoundingClientRect().left>=s.f.getBoundingClientRect().right,'drag into margin');
- s.btn.click();s.menu.querySelectorAll('button')[3].click();await draw(s);
+ s.btn.click();[...s.menu.querySelectorAll('button')].find(b=>b.textContent==='暂时隐藏贴图').click();await draw(s);
  ok(s.root.hidden&&s.f.style.width==="100%",'hide and restore reader width');
- s.btn.click();s.menu.querySelectorAll('button')[3].click();await draw(s);
+ s.btn.click();[...s.menu.querySelectorAll('button')].find(b=>b.textContent==='显示所有贴图').click();await draw(s);
  s.sc.scrollTop=380;await draw(s);
  const after=s.cards.get(n.id);after.setPointerCapture=()=>{};
  const pane=after.getBoundingClientRect();
  const y2=s.layout().root.top+s.region(s.page(2),false,s.layout()).y+90;
  ptr(after,'pointerdown',pane.left+50,pane.top+50);ptr(after,'pointermove',root.right-170,y2);ptr(after,'pointerup',root.right-170,y2);await draw(s);
  ok(n.page===2&&n.side,'cross-page move updates page number');
+ const cropClick=(parent,name)=>[...parent.querySelectorAll("button")].find(b=>b.textContent===name).click();
+ cropClick(after,"裁剪");await draw(s);
+ const viewport=s.modal.querySelector(".pp-trim"),viewbox=viewport.getBoundingClientRect();
+ ok(near(viewbox.width/2,viewbox.height)&&viewbox.width>240,"original image aspect in crop tool");
+ viewport.setPointerCapture=()=>{};
+ ptr(viewport,'pointerdown',viewbox.left+viewbox.width*.15,viewbox.top+viewbox.height*.1);
+ ptr(viewport,'pointermove',viewbox.left+viewbox.width*.65,viewbox.top+viewbox.height*.9);
+ ptr(viewport,'pointerup',viewbox.left+viewbox.width*.65,viewbox.top+viewbox.height*.9);
+ const trimBox=viewport.querySelector(".pp-box"),bb=trimBox.getBoundingClientRect();
+ ptr(trimBox,'pointerdown',bb.left+20,bb.top+30);ptr(viewport,'pointerup',bb.left+40,bb.top+40);
+ const tr=trimBox.getBoundingClientRect();
+ ok(tr.left>bb.left&&tr.top>bb.top,"move crop box");
+ ptr(trimBox.querySelector('[data-handle="e"]'),'pointerdown',tr.right,tr.top+40);
+ ptr(viewport,'pointerup',tr.right-viewbox.width*.1,tr.top+40);
+ cropClick(s.modal,"应用裁剪");await draw(s);
+ const trimPreview=s.cards.get(n.id).querySelector('img');
+ ok(near(n.crop[2],240)&&near(n.crop[3],240)&&near(trimPreview.naturalWidth,240)&&near(trimPreview.naturalHeight,240),"crop pixels match selection after edge resize");
+ ok(pngURL(disk.get(imagePath(b,n.id)))===png&&disk.size===2,"crop never overwrites original PNG");
  const backup=JSON.stringify(b.data);await b.queue;
  await shutdown();ok(!document.getElementById('pp-main')&&s.dead&&!signal,'shutdown cleanup');
  await startup({id:'test'});const t=attach();await t.b.load;await draw(t);
  ok(t.b.data.margin&&JSON.stringify(t.b.data)===backup&&t.cards.size===1,'new session restores PNG, margin and coordinates');
  t.btn.click();[...t.menu.querySelectorAll('button')].at(-1).click();
  ok(reader.last===1,'navigate to pinned page');
+ const reloadPin=t.b.data.pins[0],reloadImg=t.cards.get(n.id).querySelector("img");
+ ok(near(reloadImg.naturalWidth,240)&&reloadPin.crop,"crop restored from disk");
+ reloadImg.parentElement.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+ cropClick(t.modal,"裁剪");await draw(t);
+ cropClick(t.modal,"恢复原图");cropClick(t.modal,"取消");
+ ok(!!reloadPin.crop,"cancel keeps crop");
+ cropClick(t.cards.get(n.id),"裁剪");await draw(t);cropClick(t.modal,"恢复原图");cropClick(t.modal,"应用裁剪");await draw(t);
+ ok(!reloadPin.crop&&t.cards.get(n.id).querySelector("img").src===png&&reloadPin.aspect===2,"restore full image after reopening");
  const file=new File([sample],'test.png',{type:'image/png'});
  await t.importFile(file);ok(t.pending.aspect===2,'file picker import path');t.cancel();
  ok(!t.pending&&!t.veil,'cancel placement');
@@ -244,6 +311,18 @@ async function run(){
  const improved=await analyzePNG(document,dark.toDataURL());
  ok(improved.startsWith("data:image/png"),"dark image crop and contrast");
  window.trials={inkSample,improved};
+ const scenes=await sceneTests();
+ ok(Object.keys(scenes).length===24,"two processed images per background");
+ for(const method of ["auto","clean"]){
+   const expected=await inkMask(await analyzePNG(document,inkSample,72,method==="clean"));
+   for(const name of Object.keys(scenes).filter(k=>k.endsWith("_"+method))){
+     const actual=await inkMask(scenes[name]);
+     let overlap=0;
+     for(const p of actual)if(expected.has(p))overlap++;
+     const similarity=2*overlap/(expected.size+actual.size);
+     ok(similarity>.80,"preserve ink on "+name+" "+similarity.toFixed(2));
+   }
+ }
  let region=null;
  const mockViewer={_pdfRenderer:{renderRegionCrops:async(n,rects)=>{region=[n,rects[0]];return [inkSample];}},
    _iframeWindow:{PDFViewerApplication:{pdfViewer:{getPageView:n=>({viewport:{width:800,height:1080,convertToPdfPoint:(x,y)=>[x/2,540-y/2]}})}}}};
@@ -276,6 +355,12 @@ async function run(){
  ok(received===beforeRetry+2,"unprocessed region retry");
  clickWord(q.modal,"增强识别");await draw(q);
  ok(received===beforeRetry+2&&q.modal.querySelector('[data-method="enhanced"]').getAttribute("aria-pressed")==="true","cached candidates switch without recomputing");
+ clickWord(q.modal,"复杂背景");await draw(q);
+ ok(received===beforeRetry+3&&q.modal.querySelector('[data-method="adaptive"]').getAttribute("aria-pressed")==="true","adaptive OCR retry");
+ clickWord(q.modal,"查看净图");await draw(q);
+ ok(q.modal.querySelector(".pp-snippet").src!==window.trials.page&&q.modal.textContent.includes("识别净图"),"preview actual processed input");
+ clickWord(q.modal,"查看原图");clickWord(q.modal,"增强识别");await draw(q);
+ ok(q.modal.querySelector(".pp-snippet").src===window.trials.page&&received===beforeRetry+3,"original remains available without extra OCR");
  const sampleImage=q.modal.querySelector(".pp-snippet");
  ok(near(sampleImage.naturalWidth,152)&&near(sampleImage.naturalHeight,60),"only crop pixels passed");
  clickWord(q.modal,"插入到页面");ptr(q.veil,'pointerdown',X+200,Y+265);await wait(35);await draw(q);
@@ -283,6 +368,37 @@ async function run(){
  await shutdown();await startup({id:"test"});const reopened=attach();await reopened.b.load;await draw(reopened);
  ok(reopened.b.data.pins.length===2&&reopened.root.querySelectorAll(".pp-typeset math").length===2,"both formulas persist across reload");
 
+ const notes=reopened;
+ const oldEq=notes.b.data.pins[0];
+ const dbl=el=>el.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+ dbl(notes.cards.get(oldEq.id));clickWord(notes.modal,"手写体");notes.modal.querySelectorAll(".pp-swatch")[2].click();
+ clickWord(notes.modal,"保存修改");await draw(notes);
+ ok(oldEq.face==="hand"&&oldEq.color===INKS[2]&&notes.cards.get(oldEq.id).dataset.pen==="hand"&&oldEq.latex==="E=mc^2","hand style retains editable math");
+ const placeHand=async()=>{
+   clickWord(notes.modal,"插入到页面");await draw(notes);
+   ptr(notes.veil,'pointermove',X+240,Y+385);ptr(notes.veil,'pointerdown',X+240,Y+385);await draw(notes);
+   return notes.b.data.pins.at(-1);
+ };
+ notes.btn.click();clickWord(notes.menu,"插入手写文字");
+ const textNote="推导步骤\nA < B  &  x=2";
+ typeIn(notes.modal.querySelector("textarea"),textNote);clickWord(notes.modal,"行楷");
+ const words=await placeHand();
+ ok(words.note===textNote&&words.face==="brush"&&notes.cards.get(words.id).querySelector(".pp-script").textContent===textNote,"multiline hand-lettered text, escaped");
+ dbl(notes.cards.get(words.id));typeIn(notes.modal.querySelector("textarea"),"修改后的公式说明");clickWord(notes.modal,"保存修改");await draw(notes);
+ ok(words.note==="修改后的公式说明"&&notes.b.data.pins.length===3,"edit handwritten text in place");
+ notes.fx.click();clickWord(notes.menu,"手写板");
+ const penPad=notes.modal.querySelector(".pp-pad"),areaInk=penPad.getBoundingClientRect();
+ penPad.setPointerCapture=()=>{};
+ const trace=(a,b,c,d)=>{ptr(penPad,'pointerdown',areaInk.left+a,areaInk.top+b);ptr(penPad,'pointermove',areaInk.left+c,areaInk.top+d);ptr(penPad,'pointerup',areaInk.left+c,areaInk.top+d);};
+ trace(50,90,120,90);trace(85,55,85,120);clickWord(notes.modal,"撤销");clickWord(notes.modal,"恢复");
+ clickWord(notes.modal,"擦除");trace(85,59,85,59);
+ ok(penPad.querySelectorAll("path").length===1,"erase one stroke");
+ clickWord(notes.modal,"撤销");const sketch=await placeHand();
+ ok(sketch.strokes.length===2&&notes.cards.get(sketch.id).querySelectorAll("svg path").length===2,"ink pad undo and vector overlay");
+ dbl(notes.cards.get(sketch.id));clickWord(notes.modal,"清空");notes.cancel();
+ ok(sketch.strokes.length===2,"cancel leaves original ink intact");
+ await shutdown();await startup({id:"test"});const restored=attach();await restored.b.load;await draw(restored);
+ ok(restored.root.querySelector(".pp-script")?.textContent===words.note&&restored.root.querySelectorAll(".pp-typeset svg path").length===2,"ink and text survive reopening");
  await shutdown();log("DONE");
 }
 window.onload=()=>run().catch(e=>log(e.message+" "+e.stack.split("\n").map(l=>l.slice(-30)).join(" ")));
